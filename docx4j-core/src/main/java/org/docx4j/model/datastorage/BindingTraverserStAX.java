@@ -165,7 +165,14 @@ public class BindingTraverserStAX extends BindingTraverserCommonImpl {
 			}			
 			
 			SdtPr.Picture pic = getPicture(sdtPr);
-			if (sdtPr.getDataBinding()!=null && pic!=null
+			if (isBoundRowOrCells(sdt)) {
+				warnLeftAsItIs(sdt); // CR-106; the controls inside it are bound
+				BindingTraverserNonXSLT traverser = new BindingTraverserNonXSLT();
+				traverser.setDomToXPathMap(domToXPathMap);
+				if (repeatPositions!=null) traverser.setPositionConditionCache(repeatPositions.conditionCache);
+				traverser.traverseToBind(part, sdt, xpathsMap);
+
+			} else if (sdtPr.getDataBinding()!=null && pic!=null
 					&& applyPicturePlaceholderIfEmpty(sdt, pkg, part, xpathsMap)) {
 				// CR-063 D11: an empty node shows docx4j's placeholder picture in Word's form
 

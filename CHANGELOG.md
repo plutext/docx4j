@@ -56,6 +56,8 @@ Changes in Version 17.3.10
 - With the XSLT binder (`BindingTraverserXSLT`), a bound text control holding a table, a row or a cell keeps its first cell's `w:tcPr`, which it lost; and the value takes the first paragraph's (row's, table's) properties, where bind.xslt wrote all of them and the last won.
 - The default binder (`BindingTraverserNonXSLT`), and `BindingTraverserStAX`, write a bound text, date or checkbox control's value as bind.xslt does: one paragraph (cell, row, table). They kept the control's later paragraphs after the value, and Word won't open a document whose bound block control holds more than one.
 
+- A control with a `w:dataBinding` round a table row, or round several cells, is no longer bound: it is left as it is, with a WARN naming it, and the controls inside it are bound. Binding wrote the value into the first cell and took out the others, losing their text, and Word can't read a document with such a control without repairing it, whatever it holds (CR-106). Put a control in each cell instead. Repeating sections, and a control round one cell, are bound as before.
+
 ### Comments
 - New `CommentRemover.removeAll(pkg)` (`org.docx4j.model.revisions`) removes all of a document's comments: the markers in the text, the comments parts, and the tasks assigned in them, in the glossary document too. The `CommentsDeleter` sample now calls it; it had removed the markers only, so every comment's text and author stayed in the file (CR-104).
 

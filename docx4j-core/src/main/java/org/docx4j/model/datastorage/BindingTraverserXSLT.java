@@ -2380,6 +2380,19 @@ public class BindingTraverserXSLT extends BindingTraverserCommonImpl {
 		}
 	}
 
+	/**
+	 * Says that a bound control round a table row, or round several cells, was left as it is (CR-106).
+	 *
+	 * @return an empty string, for bind.xslt
+	 * @since 17.3.10
+	 */
+	public static String leftAsItIs(String alias, String tag, String xpath) {
+		String name = alias != null && !alias.isEmpty() ? alias : tag != null && !tag.isEmpty() ? tag : "with no title or tag";
+		log.warn("Content control " + name + ", bound to " + xpath + ", is round a table row or several cells: not bound, and left as it is."
+				+ " Word can't read a document with such a control without repairing it; put a control in each cell instead.");
+		return "";
+	}
+
 	/** {@code w:lid}, else the document's default language, else null (the platform's). */
 	static String dateLanguage(CTSdtDate sdtDate, WordprocessingMLPackage pkg) {
 		if (sdtDate.getLid() != null && sdtDate.getLid().getVal() != null && !sdtDate.getLid().getVal().trim().isEmpty()) {

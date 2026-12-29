@@ -16,8 +16,9 @@
 	xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
 	xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"
 	xmlns:xalan="http://xml.apache.org/xalan"
+	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     version="1.0"
-        exclude-result-prefixes="java xalan w a o v WX aml w10 pkg wp pic">	
+        exclude-result-prefixes="java xalan w a o v WX aml w10 pkg wp pic mc">	
         
 
 <xsl:output method="xml" encoding="utf-8" omit-xml-declaration="no" indent="yes" />
@@ -122,6 +123,26 @@
   						string(w:sdtPr/w15:dataBinding/@w:xpath),
   						string(w:sdtPr/w15:dataBinding/@w:prefixMappings)))">
 			     <xsl:copy-of select="."/>
+		</xsl:when>
+
+		<!-- CR-106: a bound control round a row, or round several cells, is left as it is, since Word can't read one
+		     without repairing it whatever is written there; the controls inside it are bound. $parent is the control's
+		     nearest block, so 'tbl' is a control round rows. Not a repeating section, which wraps rows by design. -->
+  		<xsl:when test="(w:sdtPr/w:dataBinding or w:sdtPr/w15:dataBinding)
+  						and not(w:sdtPr/w15:repeatingSection or w:sdtPr/w15:repeatingSectionItem)
+  						and ($parent='tbl' or ($parent='tr'
+  							and count(w:sdtContent//w:tc[count(ancestor::w:tc)=count(current()/ancestor::w:tc)
+  									and count(ancestor::mc:Fallback)=count(current()/ancestor::mc:Fallback)]) &gt; 1))">
+			<xsl:variable name="dummy" select="java:org.docx4j.model.datastorage.BindingTraverserXSLT.leftAsItIs(
+						string(w:sdtPr/w:alias/@w:val), $tag, string((w:sdtPr/w:dataBinding | w:sdtPr/w15:dataBinding)[1]/@w:xpath))" />
+			<xsl:copy>
+				<xsl:copy-of select="w:sdtPr"/>
+				<xsl:value-of select="$dummy"/>
+				<xsl:copy-of select="w:sdtEndPr"/>
+				<w:sdtContent>
+					<xsl:apply-templates select="w:sdtContent/node()"/>
+				</w:sdtContent>
+			</xsl:copy>
 		</xsl:when>
 
 		<!--  11.1.8 width=n|auto rich text cc containing w:drawing -->

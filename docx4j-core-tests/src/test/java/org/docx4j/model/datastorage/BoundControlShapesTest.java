@@ -40,8 +40,8 @@ import org.junit.Test;
 import org.xml.sax.InputSource;
 
 /**
- * A bound text control whose content is more than one paragraph, a table, a row or a cell, bound by each binder: the
- * value is written into one paragraph (in one cell, one row, one table) with the first one's properties.  Before
+ * A bound text control whose content is more than one paragraph, a table or a cell, bound by each binder: the
+ * value is written into one paragraph (in one cell, one table) with the first one's properties; one round a row is left.  Before
  * 17.3.10 the table and row forms read the cell's w:tcPr from a w:trPr, where none is, so the cell lost it; and the
  * paragraph's (and the row's, and the table's) properties were copied from every one there was, so a w:p could hold
  * two w:pPr.  Found by the Python port (its CR-049).
@@ -175,10 +175,10 @@ public class BoundControlShapesTest {
 		oneCell("Table" + suffix, table, 3000);
 		oneParagraph("Table" + suffix, table);
 
+		// a control round a row is left as it is, since Word can't read one without repairing it (CR-106)
 		String row = content(xml, "Row" + suffix);
-		oneRow("Row" + suffix, row, 500);
-		oneCell("Row" + suffix, row, 2500);
-		oneParagraph("Row" + suffix, row);
+		assertEquals("Row" + suffix + ": both cells: " + row, 2, count(row, "<w:tc>"));
+		assertTrue("Row" + suffix + ": their text: " + row, row.contains("STALE") && row.contains("OLD") && !row.contains("NEW"));
 
 		String cell = content(xml, "Cell" + suffix);
 		oneCell("Cell" + suffix, cell, 2000);

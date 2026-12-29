@@ -1,5 +1,7 @@
 package org.docx4j.model.datastorage;
 
+import jakarta.xml.bind.JAXBElement;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -676,11 +678,76 @@ public abstract class BindingTraverserCommonImpl implements BindingTraverserInte
 	}
 
 	/**
+	 * Whether a control with a {@code w:dataBinding} wraps a table row, or several cells, which binding leaves as they
+	 * are (CR-106). Word says it found unreadable content in a document with a bound control round a row, whatever the row
+	 * holds, one cell holding the value already included, and one round several cells (Word 365, docx4j-python's round
+	 * cr049-w0). Until 17.3.10 the value was written into the first cell and the others were taken out, which lost their
+	 * text and mended nothing. Not a {@code w15:repeatingSection}, which wraps rows by design.
+	 *
+	 * @since 17.3.10
+	 */
+	static boolean isBoundRowOrCells(SdtElement sdt) {
+		SdtPr sdtPr = sdt.getSdtPr();
+		if (sdtPr == null || sdtPr.getDataBinding() == null || sdt.getSdtContent() == null) return false;
+		for (Object o : sdtPr.getRPrOrAliasOrLock()) {
+			if (o instanceof JAXBElement) {
+				String name = ((JAXBElement<?>) o).getName().getLocalPart();
+				if (name.equals("repeatingSection") || name.equals("repeatingSectionItem")) return false;
+			}
+		}
+		int[] rowsAndCells = rowsAndCells(sdt.getSdtContent().getContent());
+		return rowsAndCells[0] > 0 || rowsAndCells[1] > 1;
+	}
+
+	/** The rows and the cells a control wraps, through the controls inside it; of an mc:AlternateContent, the branch with most. */
+	private static int[] rowsAndCells(List<Object> content) {
+		int[] n = new int[2];
+		for (Object o : content) {
+			Object v = XmlUtils.unwrap(o);
+			if (v instanceof Tr) {
+				n[0]++;
+			} else if (v instanceof Tc) {
+				n[1]++;
+			} else if (v instanceof SdtElement && ((SdtElement) v).getSdtContent() != null) {
+				int[] inner = rowsAndCells(((SdtElement) v).getSdtContent().getContent());
+				n[0] += inner[0];
+				n[1] += inner[1];
+			} else if (v instanceof org.docx4j.mce.AlternateContent) {
+				org.docx4j.mce.AlternateContent ac = (org.docx4j.mce.AlternateContent) v;
+				int[] most = new int[2];
+				List<List<Object>> branches = new ArrayList<List<Object>>();
+				for (org.docx4j.mce.AlternateContent.Choice c : ac.getChoice()) branches.add(c.getAny());
+				if (ac.getFallback() != null) branches.add(ac.getFallback().getAny());
+				for (List<Object> branch : branches) {
+					int[] inner = rowsAndCells(branch);
+					most[0] = Math.max(most[0], inner[0]);
+					most[1] = Math.max(most[1], inner[1]);
+				}
+				n[0] += most[0];
+				n[1] += most[1];
+			}
+		}
+		return n;
+	}
+
+	/** Says which control was left as it is ({@link #isBoundRowOrCells}). */
+	static void warnLeftAsItIs(SdtElement sdt) {
+		SdtPr sdtPr = sdt.getSdtPr();
+		Object alias = null;
+		for (Object o : sdtPr.getRPrOrAliasOrLock()) {
+			if (o instanceof JAXBElement && "alias".equals(((JAXBElement<?>) o).getName().getLocalPart())) alias = ((JAXBElement<?>) o).getValue();
+		}
+		BindingTraverserXSLT.leftAsItIs(alias instanceof SdtPr.Alias ? ((SdtPr.Alias) alias).getVal() : null,
+				sdtPr.getTag() == null ? null : sdtPr.getTag().getVal(), sdtPr.getDataBinding().getXpath());
+	}
+
+	/**
 	 * The control's content cut to its first block, now holding the value, then {@code further}: what bind.xslt
 	 * writes, one paragraph, cell, row or table.  Word won't open a document whose bound block control holds more
 	 * than one paragraph, or a table and a paragraph (Jason's runs of 2026-10-23; core-ts's check 56): until 17.3.10
 	 * the template's later blocks were kept after the value, so binding left such a template unopenable where bind.xslt
-	 * mended it.  Row- and cell-level controls follow bind.xslt too (Word not measured).
+	 * mended it.  A control round one cell follows bind.xslt too, and Word opens what it writes (docx4j-python's round
+	 * cr049-w0); one round a row or several cells isn't bound ({@link #isBoundRowOrCells}), unless by its tag alone.
 	 * @return false, and nothing changed, where the first block came from inside an {@code mc:AlternateContent}
 	 */
 	private static boolean onlyFirst(List<Object> sdtContent, Object first, List<Object> further) {
