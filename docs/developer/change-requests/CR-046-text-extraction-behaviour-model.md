@@ -1299,7 +1299,9 @@ the current formatting, as a person opening the file sees it; whether it is in a
 view reads (`InspectWalk.layers` with a view, over `ResolvedView`). So text hidden with tracking on is unseen in the original
 view, where it had been called omitted, and other findings in text that only the original hides are omitted there. The same
 goes for a note's reference, for text joined to another paragraph (`ResolvedView.joinedInto`), and for the marks that decide
-`text.formatting_join`'s group. Text that was hidden and no longer is has no finding of its own.
+`text.formatting_join`'s group. Text that was hidden and no longer is has no finding of its own. Known gaps, both found by docx4j-core-ts: text joined into a
+table's first cell is judged without the cell's table style, and a deleted run that is also hidden is called in the original
+view, which leaves it out.
 
 **Goldens recut** (`GOLDENS.md`): the plain text of the main and structure probes, both sets, and `dpp`'s one; every
 changed line is a label or C03's and C04's `~~`. No Markdown golden changed. The broken-part family's label rows count 1

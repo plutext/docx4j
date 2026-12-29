@@ -165,4 +165,29 @@ public class OriginalFormattingTest {
 		}
 		assertEquals("omitted unseen omitted", groups(f, Inspection.Format.PLAIN));
 	}
+
+	/** A hidden paragraph of inserted text isn't in the original view at all, whatever hides it. */
+	@Test
+	public void aHiddenParagraphOfInsertedText() throws Exception {
+		String hidden = "<w:rPr><w:vanish/><w:rPrChange" + CHANGE + "<w:rPr/></w:rPrChange></w:rPr>";
+		WordprocessingMLPackage pkg = of("<w:pPr>" + hidden + "</w:pPr><w:ins" + CHANGE + "<w:r>" + hidden + "<w:t>secret</w:t></w:r></w:ins>", "<w:r><w:t>end</w:t></w:r>");
+		InspectFinding f = finding(pkg, InspectFinding.PARAGRAPH_HIDDEN, "secret");
+		assertEquals("omitted omitted omitted", groups(f, Inspection.Format.PLAIN));
+		for (TextView v : TextView.values()) {
+			assertEquals(v.toString(), f.isIn(TextOptions.of(v), Inspection.Format.PLAIN, null), Texts.plainText(pkg, TextOptions.of(v)).contains("secret"));
+		}
+	}
+
+	/** With no styles part, the run's recorded formatting is still what the original view reads. */
+	@Test
+	public void withNoStylesPart() throws Exception {
+		WordprocessingMLPackage pkg = of(run("<w:vanish/>", "", "now"));
+		org.docx4j.openpackaging.parts.relationships.RelationshipsPart rels = pkg.getMainDocumentPart().getRelationshipsPart();
+		rels.removePart(pkg.getMainDocumentPart().getStyleDefinitionsPart().getPartName());
+		java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+		pkg.save(out);
+		pkg = WordprocessingMLPackage.load(new java.io.ByteArrayInputStream(out.toByteArray()));
+		assertEquals(null, pkg.getMainDocumentPart().getStyleDefinitionsPart());
+		assertEquals("omitted unseen omitted", groups(finding(pkg, InspectFinding.TEXT_HIDDEN, "now"), Inspection.Format.PLAIN));
+	}
 }

@@ -800,7 +800,10 @@ final class InspectWalk {
 			for (Element r : runs) {
 				Set<TextView> in = hiddenViews(para, r);
 				hiddenViews.put(r, in);
-				allHiddenIn.retainAll(in);
+				// where each run is hidden or, inserted or deleted, isn't in the view, nothing of the paragraph is
+				Set<TextView> nothingIn = EnumSet.copyOf(in);
+				nothingIn.addAll(absentFrom(contextNeeds(r, root, needs)));
+				allHiddenIn.retainAll(nothingIn);
 				boolean h = in.contains(TextView.MARKUP); // as the file is now
 				hiddenRuns.put(r, h);
 				allHidden &= h;
@@ -1275,12 +1278,15 @@ final class InspectWalk {
 	private List<Element> layers(Element p, Element r) {
 		Element resolved = resolvedRun(p, r);
 		if (resolved != null) return Collections.singletonList(resolved);
+		return fallbackLayers(p, r == null ? null : child(r, W, "rPr"));
+	}
+
+	private List<Element> fallbackLayers(Element p, Element rPr) {
 		List<Element> layers = new ArrayList<Element>();
 		if (styles.defaultRPr != null) layers.add(styles.defaultRPr);
 		String ts = tableStyle(p);
 		if (ts != null) for (Element s : styles.chain(ts)) if (child(s, W, "rPr") != null) layers.add(child(s, W, "rPr"));
 		for (Element s : styles.chain(paragraphStyle(p))) if (child(s, W, "rPr") != null) layers.add(child(s, W, "rPr"));
-		Element rPr = r == null ? null : child(r, W, "rPr");
 		if (rPr != null) {
 			Element rs = child(rPr, W, "rStyle");
 			if (rs != null) for (Element s : styles.chain(w(rs, "val"))) if (child(s, W, "rPr") != null) layers.add(child(s, W, "rPr"));
@@ -1295,7 +1301,12 @@ final class InspectWalk {
 	 * the text joins. What is stored now, which the markup view reads, where no tracked change bears on it.
 	 */
 	private List<Element> layers(Element p, Element r, TextView v) {
-		if (v == TextView.MARKUP || resolver == null || p == null || r == null || !(pkg.pkg instanceof WordprocessingMLPackage)) return layers(p, r);
+		if (v == TextView.MARKUP || p == null || r == null || !(pkg.pkg instanceof WordprocessingMLPackage)) return layers(p, r);
+		if (resolver == null) {
+			// no styles part: the run's own formatting is all there is
+			Element change = child(child(r, W, "rPr"), W, "rPrChange");
+			return v == TextView.ORIGINAL && change != null ? fallbackLayers(p, child(change, W, "rPr")) : layers(p, r);
+		}
 		Object po = pkg.jaxb(p), ro = pkg.jaxb(r);
 		if (!(po instanceof org.docx4j.wml.P) || !(ro instanceof org.docx4j.wml.R)) return layers(p, r);
 		org.docx4j.wml.P para = (org.docx4j.wml.P) po;
@@ -1326,6 +1337,13 @@ final class InspectWalk {
 		Set<TextView> in = EnumSet.noneOf(TextView.class);
 		for (TextView v : TextView.values()) if (Boolean.TRUE.equals(on(prop(layers(p, r, v), "vanish")))) in.add(v);
 		return in;
+	}
+
+	/** The views a revision takes its content out of. */
+	private static Set<TextView> absentFrom(Set<String> needs) {
+		if (needs.contains(InspectFinding.VIEW_MARKUP)) return EnumSet.of(TextView.ACCEPTED, TextView.ORIGINAL);
+		if (needs.contains(InspectFinding.VIEW_ORIGINAL)) return EnumSet.of(TextView.ACCEPTED);
+		return needs.contains(InspectFinding.NOT_ORIGINAL) ? EnumSet.of(TextView.ORIGINAL) : EnumSet.noneOf(TextView.class);
 	}
 
 	/** These needs, and {@code hidden: true} in the views named. */
