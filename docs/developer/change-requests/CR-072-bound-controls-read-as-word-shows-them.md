@@ -183,3 +183,28 @@ filled (D2); `bind-typed-formats` DF10, an empty date, reads as nothing where Wo
 
 **Left:** a row-level control bound to a value reads its surface. `inspect_oracle.py` still compares the raw value; no
 fixture of its tables has a typed bound control.
+
+## 9. A control round cells, a row or a table (30 December 2026)
+
+Word shows the value of a control round one cell, or round a table of one cell, with no repair. One round a row, several cells or
+a larger table it reads only through a repair, which leaves one cell holding the value and deletes the others' text
+(docx4j-python's rounds `cr049-w0` and `cr049-w2`). Until now docx4j read a row as stored without a warning, gave the first of
+several cells the value and the others their stored text, and read a whole table as one paragraph.
+
+Decided by Jason, 30 December 2026, for the three repair modes (in the portfolio session: "i agree with the table"; here, "do that
+now rather than after 17.3.10"):
+
+| The control is round | `none`, the default, and `all` | `word` |
+|---|---|---|
+| one cell, or a table of one cell | the value, the table kept | the same |
+| a row, several cells, a larger table | every cell's stored text, and `sdt.binding_differs` | the value, in one cell |
+
+The first line isn't in the table Jason agreed; it is what Word does with no repair.
+
+In `word` mode, as Word's saves have it:
+- a table and a paragraph in one control leave a paragraph;
+- where the cells' text together is the value already, Word keeps the cells, so they are read as stored;
+- where the value is empty and a placeholder shows, the placeholder is read; with none, one empty cell;
+- `repaired` is `word`. The package isn't changed.
+
+The inspector reports `sdt.stored_surface` for these only where the value is what is read. Tests: `BoundControlTextTest`.

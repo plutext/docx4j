@@ -2521,9 +2521,34 @@ final class InspectWalk {
 				value = shown;
 				if (value.isEmpty() && isOn(child(child(sdt, W, "sdtPr"), W, "showingPlcHdr"))) continue; // its placeholder is what is shown
 			}
+			// round a row, several cells or a larger table, the stored text is what is read, but for Word's repair (REQ-509)
+			if (roundSeveralCells(sdt) && !Extractor.readsWordsRepair(pkg.pkg)) continue;
 			// line ends and tabs aside: the surface's are elements, which text() doesn't give
 			String surface = text(child(sdt, W, "sdtContent"));
 			if (!surface.replaceAll("[\r\n\t]", "").equals(value.replaceAll("[\r\n\t]", ""))) stale.add(sdt);
+		}
+	}
+
+	/** Whether a control holds a table row, more than one cell, or a table which isn't one cell alone, as {@code Extractor.BoundCells} has it. */
+	private static boolean roundSeveralCells(Element sdt) {
+		int[] n = new int[4]; // cells, tables, rows outside a table, others
+		count(child(sdt, W, "sdtContent"), false, n);
+		boolean one = n[0] == 1 && n[1] <= 1 && n[2] == 0 && n[3] == 0;
+		return n[0] + n[1] + n[2] > 0 && !one;
+	}
+
+	private static void count(Element content, boolean inTable, int[] n) {
+		if (content == null) return;
+		for (Element e : children(content)) {
+			if (is(e, W, "tc")) n[0]++;
+			else if (is(e, W, "p") || is(e, W, "altChunk")) n[3]++;
+			else if (is(e, W, "tbl")) {
+				n[1]++;
+				count(e, true, n);
+			} else {
+				if (is(e, W, "tr") && !inTable) n[2]++;
+				if (!is(e, MC, "Fallback")) count(e, inTable, n);
+			}
 		}
 	}
 

@@ -29,9 +29,12 @@ import org.slf4j.LoggerFactory;
  * <ul>
  * <li>{@link #NONE} (the default): such a package is refused, naming what is wrong.</li>
  * <li>{@link #WORD}: Word's prompt answered in advance. The package reads as Word's repair gives it, and
- * what was repaired is recorded ({@link org.docx4j.openpackaging.packages.OpcPackage#getLoadFindings()}).</li>
+ * what was repaired is recorded ({@link org.docx4j.openpackaging.packages.OpcPackage#getLoadFindings()}).
+ * The text model then reads a bound content control round a table row, several cells or a larger table as Word's
+ * repair leaves it, its value in one cell; the package itself isn't changed (since 17.3.10, CR-072).</li>
  * <li>{@link #ALL}: as {@link #WORD}, and docx4j's own repairs too, of shapes Word won't open (the WD's
- * {@code repair: all}, REQ-207). A file docx4j has no repair for is still refused.</li>
+ * {@code repair: all}, REQ-207). A file docx4j has no repair for is still refused. Such a bound control is read
+ * as stored, as by {@link #NONE}, since Word's repair deletes text.</li>
  * </ul>
  *
  * <p>docx4j's own repairs, each recorded as its load finding, which the text model raises as a warning:

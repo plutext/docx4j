@@ -71,6 +71,8 @@ import org.docx4j.model.revisions.RevisionDates;
 import org.docx4j.openpackaging.contenttype.ContentTypes;
 import org.docx4j.openpackaging.exceptions.Docx4JException;
 import org.docx4j.openpackaging.exceptions.Docx4JRuntimeException;
+import org.docx4j.openpackaging.io3.RepairMode;
+import org.docx4j.openpackaging.packages.LoadFinding;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.openpackaging.parts.JaxbXmlPart;
 import org.docx4j.openpackaging.parts.Part;
@@ -269,7 +271,7 @@ final class Extractor {
 		Map<String, Object> metadata = new LinkedHashMap<String, Object>();
 		// a reading one level down: its updateFields is not the result's, nor its settings needed for it
 		metadata.put(TextResult.FIELDS_UPDATE_ON_OPEN, !nested && fieldsUpdateOnOpen());
-		metadata.put(TextResult.REPAIRED, org.docx4j.openpackaging.packages.LoadFinding.repaired(pkg.getLoadFindings()));
+		metadata.put(TextResult.REPAIRED, LoadFinding.repaired(pkg.getLoadFindings()));
 		if (!nested) Metadata.read(pkg, metadata);
 		if (main != null) {
 			// a main part that could not be read (CR-065 D1): no text at all, so the caller is told which part and
@@ -328,6 +330,7 @@ final class Extractor {
 
 		nothingSelectedUnreached();
 		undeclaredPrefixes();
+		if (repairFollowed && LoadFinding.REPAIRED_NONE.equals(metadata.get(TextResult.REPAIRED))) metadata.put(TextResult.REPAIRED, LoadFinding.REPAIRED_WORD);
 		return new TextResult(out, comments, warnings, metadata, options);
 	}
 
@@ -763,6 +766,16 @@ final class Extractor {
 			} else if (v instanceof SdtElement) {
 				SdtElement sdt = (SdtElement) v;
 				String bound = bound(sdt, address);
+				BoundCells around = bound == null ? null : new BoundCells(sdt);
+				if (around != null && around.table) {
+					boolean repaired = !around.one && repairLeavesValue(sdt, bound);
+					if (around.one || (repaired && around.tableOnly)) {
+						// the value, in the table's one cell (REQ-509)
+						valueInFirstCell(around, bound, () -> blocks(sdt.getSdtContent().getContent(), address, story, sink, state));
+						continue;
+					}
+					if (!repaired) bound = null; // the stored text; of a table and something else, Word's repair leaves a paragraph
+				}
 				if (bound != null) {
 					// bound at block level: its value as one paragraph (REQ-509)
 					record(sdt, address);
@@ -1035,6 +1048,92 @@ final class Extractor {
 
 	/** The bound value the paragraph being read shows in place of its content; the one the cell being read shows; or null. */
 	private String boundText, boundCell;
+
+	// --- bound controls round cells (REQ-509) -----------------------------------------------------------
+
+	/**
+	 * What a bound control holds, by the document as stored: Word shows the value in the one cell of a control round one
+	 * cell or a table of one cell. One round a row, several cells or a larger table it reads only through a repair, which
+	 * leaves one cell holding the value and deletes the rest (Word 365, rounds cr049-w0 and cr049-w2).
+	 */
+	private final class BoundCells {
+		/** The first cell the view has, and the row it is in, where the control holds that; or null. */
+		Tc cell;
+		Tr row;
+		int cells, tables, others;
+		/** Whether the control holds a table; whether it holds nothing else. */
+		final boolean table, tableOnly;
+		/** Whether it is round one cell, or one table of one cell. */
+		final boolean one;
+
+		BoundCells(SdtElement sdt) {
+			if (sdt.getSdtContent() != null) add(sdt.getSdtContent().getContent(), null, false);
+			table = tables > 0;
+			tableOnly = tables == 1 && others == 0 && cell != null;
+			one = cells == 1 && others == 0 && cell != null && (tables == 1 || row == null);
+		}
+
+		private void add(List<Object> content, Tr in, boolean outOfView) {
+			for (Object o : content) {
+				Object v = unwrap(o);
+				boolean gone = outOfView || removes(o);
+				if (v instanceof Tbl) {
+					tables++;
+					add(((Tbl) v).getContent(), null, gone);
+				} else if (v instanceof Tr) {
+					add(((Tr) v).getContent(), (Tr) v, gone);
+				} else if (v instanceof Tc) {
+					cells++;
+					if (cell == null && !gone) {
+						cell = (Tc) v;
+						row = in;
+					}
+				} else if (v instanceof SdtElement) {
+					if (((SdtElement) v).getSdtContent() != null) add(((SdtElement) v).getSdtContent().getContent(), in, gone);
+				} else if (v instanceof AlternateContent) {
+					add(McSelection.select(McPurpose.TEXT, (AlternateContent) v), in, gone);
+				} else if (v instanceof P || v instanceof CTAltChunk) {
+					others++;
+				}
+			}
+		}
+	}
+
+	/**
+	 * Whether a bound control Word reads only through a repair is read as that leaves it, its value in one cell: where the
+	 * package was loaded with {@code repair: word}, not {@code all}, since this repair deletes text. Where the stored text is
+	 * the value already, Word keeps the cells.
+	 */
+	private boolean repairLeavesValue(SdtElement sdt, String value) {
+		if (!readsWordsRepair(pkg) || value.equals(showingPlaceholder(sdt.getSdtPr()) ? "" : surfaceText(sdt))) return false;
+		repairFollowed = true;
+		return true;
+	}
+
+	static boolean readsWordsRepair(org.docx4j.openpackaging.packages.OpcPackage pkg) {
+		RepairMode mode = pkg.getRepairMode() != null ? pkg.getRepairMode() : RepairMode.fromProperty();
+		return mode == RepairMode.WORD;
+	}
+
+	/** Whether a reading followed Word's repair of a bound control, which {@code repaired} then says. */
+	private boolean repairFollowed;
+
+	/** The one cell being read of a bound control's, the others left out; or null. */
+	private BoundCells onlyCell;
+
+	/** Reads what a bound control holds as its first cell alone, with the value in it. */
+	private void valueInFirstCell(BoundCells around, String value, Runnable read) {
+		BoundCells outerOnly = onlyCell;
+		String outer = boundCell;
+		onlyCell = around;
+		boundCell = value;
+		try {
+			read.run();
+		} finally {
+			onlyCell = outerOnly;
+			boundCell = outer;
+		}
+	}
 
 	// --- repeating sections (REQ-509) -------------------------------------------------------------------
 
@@ -1390,6 +1489,7 @@ final class Extractor {
 				rows(McSelection.select(McPurpose.TEXT, ac), address, story, table, state);
 			} else if (v instanceof Tr) {
 				Tr tr = (Tr) v;
+				if (onlyCell != null && tr != onlyCell.row) continue;
 				if (story.cell != null) story.cell.tr = tr;
 				TextRow row = new TextRow(address);
 				TrPr trPr = tr.getTrPr();
@@ -1411,6 +1511,12 @@ final class Extractor {
 			} else if (v instanceof SdtElement) {
 				SdtElement sdt = (SdtElement) v;
 				if (repeated(sdt, address, content -> rows(content, address, story, table, state))) continue;
+				String bound = bound(sdt, address); // raises sdt.binding_differs; its value is shown only by Word's repair (REQ-509)
+				BoundCells around = bound == null ? null : new BoundCells(sdt);
+				if (around != null && around.cell != null && repairLeavesValue(sdt, bound)) {
+					valueInFirstCell(around, bound, () -> rows(sdt.getSdtContent().getContent(), address, story, table, state));
+					continue;
+				}
 				if (sdt.getSdtContent() != null) rows(sdt.getSdtContent().getContent(), address, story, table, state);
 			} else {
 				List<Object> children = blockItems(v);
@@ -1433,13 +1539,15 @@ final class Extractor {
 				cells(McSelection.select(McPurpose.TEXT, ac), address, story, row, state);
 			} else if (v instanceof Tc) {
 				Tc tc = (Tc) v;
+				boolean only = onlyCell != null;
+				if (only && tc != onlyCell.cell) continue;
 				if (story.cell != null) story.cell.tc = tc;
 				TextCell cell = new TextCell(address);
 				TcPr tcPr = tc.getTcPr();
 				RunState cellState = state;
 				if (tcPr != null) {
-					if (tcPr.getGridSpan() != null && tcPr.getGridSpan().getVal() != null) cell.gridSpan = tcPr.getGridSpan().getVal().intValue();
-					if (tcPr.getVMerge() != null) {
+					if (!only && tcPr.getGridSpan() != null && tcPr.getGridSpan().getVal() != null) cell.gridSpan = tcPr.getGridSpan().getVal().intValue();
+					if (!only && tcPr.getVMerge() != null) {
 						if ("restart".equals(tcPr.getVMerge().getVal())) cell.mergeRestart = true;
 						else cell.mergeContinue = true;
 					}
@@ -1457,7 +1565,15 @@ final class Extractor {
 				SdtElement sdt = (SdtElement) v;
 				if (sdt.getSdtContent() == null) continue;
 				String outer = boundCell;
-				String bound = bound(sdt, address);
+				String bound = onlyCell != null ? null : bound(sdt, address);
+				BoundCells around = bound == null ? null : new BoundCells(sdt);
+				if (around != null && !around.one) {
+					if (around.cell != null && repairLeavesValue(sdt, bound)) {
+						valueInFirstCell(around, bound, () -> cells(sdt.getSdtContent().getContent(), address, story, row, state));
+						continue;
+					}
+					bound = null; // several cells: the stored text (REQ-509)
+				}
 				if (bound != null) boundCell = bound; // its one cell's text
 				try {
 					cells(sdt.getSdtContent().getContent(), address, story, row, state);

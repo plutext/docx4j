@@ -34,6 +34,8 @@ import org.docx4j.XmlUtils;
 import org.docx4j.customXmlProperties.DatastoreItem;
 import org.docx4j.model.datastorage.CustomXmlDataStorage;
 import org.docx4j.model.datastorage.CustomXmlDataStorageImpl;
+import org.docx4j.openpackaging.io3.LoadOptions;
+import org.docx4j.openpackaging.io3.RepairMode;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.openpackaging.parts.CustomXmlDataStoragePart;
 import org.docx4j.openpackaging.parts.CustomXmlDataStoragePropertiesPart;
@@ -239,5 +241,112 @@ public class BoundControlTextTest {
 		assertEquals("\u00A8", result.blocks().get(0).getText());
 		assertTrue(result.warnings().toString(), result.warnings().isEmpty());
 		assertEquals("\u00FE\n", text(document(p(control(box, "/a/v", r("old"))), "<a><v>1</v></a>")));
+	}
+
+	// --- round cells, rows and tables (REQ-509; Word 365, docx4j-python's rounds cr049-w0 and cr049-w2) -----
+
+	private static final String TBL = "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w='900'/><w:gridCol w:w='900'/></w:tblGrid>";
+
+	private static String tr(String... cells) {
+		StringBuilder sb = new StringBuilder("<w:tr>");
+		for (String cell : cells) sb.append(tc(cell));
+		return sb.append("</w:tr>").toString();
+	}
+
+	private static String tc(String text) {
+		return "<w:tc>" + p(r(text)) + "</w:tc>";
+	}
+
+	private static String bound(String content) {
+		return control("<w:text/>", "/a/v", content);
+	}
+
+	/** Reads a body whose store holds this value: "text | whether the difference was flagged | repaired". */
+	private static String read(String body, String value, RepairMode mode) throws Exception {
+		WordprocessingMLPackage pkg = document(body, "<a><v>" + value + "</v></a>");
+		pkg.setRepairMode(mode);
+		TextResult result = Texts.of(pkg, new TextOptions());
+		boolean differs = false;
+		for (TextWarning w : result.warnings()) differs |= TextWarning.SDT_BINDING_DIFFERS.equals(w.getKind());
+		// the inspector says the stored text is unseen just where it isn't what is read
+		WordprocessingMLPackage again = document(body, "<a><v>" + value + "</v></a>");
+		again.setRepairMode(mode);
+		StringBuilder text = new StringBuilder();
+		for (TextBlock block : result.blocks()) {
+			if (block.getKind() != TextBlock.Kind.TABLE) text.append(block.getText()).append('/');
+			for (TextRow row : block.getRows()) {
+				for (TextCell cell : row.getCells()) {
+					if (cell != row.getCells().get(0)) text.append(',');
+					for (TextBlock b : cell.getBlocks()) text.append(b.getText());
+				}
+				text.append('/');
+			}
+		}
+		assertEquals(text.toString(), differs && text.indexOf("OLD") < 0, !stored(again).isEmpty());
+		return text + " " + differs + " " + result.metadata().get(TextResult.REPAIRED);
+	}
+
+	private static void reads(String body, String value, String stored, String word) throws Exception {
+		assertEquals("none", stored, read(body, value, RepairMode.NONE));
+		assertEquals("all", stored, read(body, value, RepairMode.ALL));
+		assertEquals("word", word, read(body, value, RepairMode.WORD));
+	}
+
+	@Test
+	public void roundSeveralCellsARowOrATable() throws Exception {
+		String after = "</w:tbl>" + p(r("after"));
+		reads(TBL + tr("A", "B") + bound(tr("OLD1", "OLD2")) + tr("C", "D") + after, "NEW",
+				"A,B/OLD1,OLD2/C,D/after/ true none", "A,B/NEW/C,D/after/ true word");
+		reads(TBL + tr("A") + bound(tr("OLD1")) + after, "NEW", "A/OLD1/after/ true none", "A/NEW/after/ true word");
+		reads(TBL + tr("A", "B") + bound(tr("OLD1", "OLD2") + tr("OLD3", "OLD4")) + after, "NEW",
+				"A,B/OLD1,OLD2/OLD3,OLD4/after/ true none", "A,B/NEW/after/ true word");
+		reads(TBL + "<w:tr>" + bound(tc("OLD1") + tc("OLD2")) + tc("beside") + "</w:tr>" + after, "NEW",
+				"OLD1,OLD2,beside/after/ true none", "NEW,beside/after/ true word");
+		reads(bound(TBL + tr("OLD1", "OLD2") + tr("OLD3", "OLD4") + "</w:tbl>") + p(r("after")), "NEW",
+				"OLD1,OLD2/OLD3,OLD4/after/ true none", "NEW/after/ true word");
+		// the value in the first cell already, and text in another: that is cut too
+		reads(bound(TBL + tr("NEW", "OLD2") + "</w:tbl>") + p(r("after")), "NEW", "NEW,OLD2/after/ true none", "NEW/after/ true word");
+		// a table and a paragraph: Word leaves a paragraph
+		String mixed = bound(TBL + tr("OLD1", "OLD2") + "</w:tbl>" + p(r("OLD3"))) + p(r("after"));
+		reads(mixed, "NEW", "OLD1,OLD2/OLD3/after/ true none", "NEW/after/ true word");
+		WordprocessingMLPackage pkg = document(mixed, "<a><v>NEW</v></a>");
+		pkg.setRepairMode(RepairMode.WORD);
+		assertEquals(TextBlock.Kind.PARAGRAPH, Texts.of(pkg, new TextOptions()).blocks().get(0).getKind());
+	}
+
+	/** Round one cell, or a table of one cell, Word shows the value with no repair; the table is kept. */
+	@Test
+	public void roundOneCell() throws Exception {
+		String cell = TBL + "<w:tr>" + bound(tc("OLD1")) + tc("beside") + "</w:tr></w:tbl>" + p(r("after"));
+		reads(cell, "NEW", "NEW,beside/after/ true none", "NEW,beside/after/ true none");
+		String table = bound(TBL + tr("OLD1") + "</w:tbl>") + p(r("after"));
+		reads(table, "NEW", "NEW/after/ true none", "NEW/after/ true none");
+		TextBlock block = Texts.of(document(table, "<a><v>NEW</v></a>"), new TextOptions()).blocks().get(0);
+		assertEquals(TextBlock.Kind.TABLE, block.getKind());
+		assertEquals("body/0/0/0/0/0", block.getRows().get(0).getCells().get(0).getBlocks().get(0).getAddress());
+	}
+
+	/** Where the cells' text is the value already, Word keeps the cells; and where the value is empty and a placeholder shows. */
+	@Test
+	public void whereWordKeepsTheCells() throws Exception {
+		String row = TBL + tr("A", "B") + bound(tr("NEW", "")) + "</w:tbl>" + p(r("after"));
+		reads(row, "NEW", "A,B/NEW,/after/ false none", "A,B/NEW,/after/ false none");
+		String placeholder = TBL + tr("A", "B") + control("<w:showingPlcHdr/><w:text/>", "/a/v", tr("click", "here")) + "</w:tbl>" + p(r("after"));
+		reads(placeholder, "", "A,B/click,here/after/ false none", "A,B/click,here/after/ false none");
+		reads(TBL + tr("A", "B") + bound(tr("OLD1", "OLD2")) + "</w:tbl>" + p(r("after")), "",
+				"A,B/OLD1,OLD2/after/ true none", "A,B//after/ true word");
+	}
+
+	/** The files Word read: a control round a row, and round several cells. */
+	@Test
+	public void theFilesWordRead() throws Exception {
+		for (String shape : new String[] { "tr-pair", "tr-single", "tr-rows", "tc-cells" }) {
+			String plain = text(fixture("bound-rows/" + shape + ".docx"));
+			assertTrue(shape + ": " + plain, plain.contains("OLD1") && !plain.contains("NEWVALUE"));
+			WordprocessingMLPackage word = WordprocessingMLPackage.load(new File(System.getProperty("user.dir") + "/src/test/resources/OpenDoPE/bound-rows/" + shape + ".docx"),
+					new LoadOptions().repairMode(RepairMode.WORD));
+			plain = text(word);
+			assertTrue(shape + ": " + plain, plain.contains("NEWVALUE\n") && !plain.contains("OLD"));
+		}
 	}
 }
