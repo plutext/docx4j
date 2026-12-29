@@ -245,10 +245,10 @@ public class UpdateXmlFromDocumentSurface {
 			}			
 			
 			SdtPr.Picture pic = (SdtPr.Picture)sdtPr.getByClass(SdtPr.Picture.class);
-			if (BindingTraverserCommonImpl.isBoundRowOrCells(sdt)) {
+			if (LinkedPlace.holdsMoreThanOneValue(sdt)) {
 
 				// its text is the template's, since binding leaves it as it is (CR-106): not data to write back
-				log.debug("Ignoring a control round a table row or several cells");
+				log.debug("Ignoring a control round more than one value's place");
 
 			} else if (sdtPr.getDataBinding()!=null && pic!=null) {
 

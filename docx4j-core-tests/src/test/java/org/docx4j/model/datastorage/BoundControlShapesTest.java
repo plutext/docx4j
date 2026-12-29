@@ -41,7 +41,7 @@ import org.xml.sax.InputSource;
 
 /**
  * A bound text control whose content is more than one paragraph, a table or a cell, bound by each binder: the
- * value is written into one paragraph (in one cell, one table) with the first one's properties; one round a row is left.  Before
+ * value is written into one paragraph (in one cell) with the first one's properties; one round a row, or a table of several cells, is left.  Before
  * 17.3.10 the table and row forms read the cell's w:tcPr from a w:trPr, where none is, so the cell lost it; and the
  * paragraph's (and the row's, and the table's) properties were copied from every one there was, so a w:p could hold
  * two w:pPr.  Found by the Python port (its CR-049).
@@ -154,26 +154,17 @@ public class BoundControlShapesTest {
 		assertTrue(alias + ": and shading: " + content, content.contains("w:fill=\"FFFF00\""));
 	}
 
-	/** One row, with the first row's w:trPr. */
-	private static void oneRow(String alias, String content, int height) {
-		assertEquals(alias + ": one row: " + content, 1, count(content, "<w:tr>"));
-		assertEquals(alias + ": one w:trPr: " + content, 1, count(content, "<w:trPr>"));
-		assertTrue(alias + ": the first row's height: " + content, content.contains("<w:trHeight w:val=\"" + height + "\"/>"));
-	}
-
 	private static void check(String implementation, boolean w15) throws Exception {
 		String suffix = w15 ? "15" : "";
 		String xml = XmlUtils.marshaltoString(bound(implementation, w15).getMainDocumentPart().getJaxbElement(), true, false);
 
 		oneParagraph("Para" + suffix, content(xml, "Para" + suffix));
 
+		// a control round a table of several cells is left as it is, as one round a row is
 		String table = content(xml, "Table" + suffix);
-		assertEquals("one table: " + table, 1, count(table, "<w:tbl>"));
-		assertEquals("one w:tblPr: " + table, 1, count(table, "<w:tblPr>"));
-		assertEquals("one w:tblGrid: " + table, 1, count(table, "<w:tblGrid>"));
-		oneRow("Table" + suffix, table, 400);
-		oneCell("Table" + suffix, table, 3000);
-		oneParagraph("Table" + suffix, table);
+		assertEquals("both rows: " + table, 2, count(table, "<w:tr>"));
+		assertEquals("their cells: " + table, 4, count(table, "<w:tc>"));
+		assertTrue("their text: " + table, table.contains("STALE") && table.contains("OLD") && !table.contains("NEW"));
 
 		// a control round a row is left as it is, since Word can't read one without repairing it (CR-106)
 		String row = content(xml, "Row" + suffix);

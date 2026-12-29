@@ -2521,16 +2521,34 @@ final class InspectWalk {
 				value = shown;
 				if (value.isEmpty() && isOn(child(child(sdt, W, "sdtPr"), W, "showingPlcHdr"))) continue; // its placeholder is what is shown
 			}
-			// round a row, several cells or a larger table, the stored text is what is read, but for Word's repair (REQ-509)
-			if (roundSeveralCells(sdt) && !Extractor.readsWordsRepair(pkg.pkg)) continue;
+			// round more than one value's place, the stored text is what is read, but for Word's repair (REQ-509)
+			if (onlyAControl(sdt) || (roundMoreThanOneValue(sdt) && !LinkedPlaceRepair.isAskedFor(pkg.pkg))) continue;
 			// line ends and tabs aside: the surface's are elements, which text() doesn't give
 			String surface = text(child(sdt, W, "sdtContent"));
 			if (!surface.replaceAll("[\r\n\t]", "").equals(value.replaceAll("[\r\n\t]", ""))) stale.add(sdt);
 		}
 	}
 
-	/** Whether a control holds a table row, more than one cell, or a table which isn't one cell alone, as {@code Extractor.BoundCells} has it. */
-	private static boolean roundSeveralCells(Element sdt) {
+	/** Whether a control holds nothing but another, whose own text is what is read. */
+	private static boolean onlyAControl(Element sdt) {
+		Element content = child(sdt, W, "sdtContent");
+		if (content == null || is(sdt.getParentNode(), W, "p")) return false;
+		boolean control = false;
+		for (Element e : children(content)) {
+			if (is(e, W, "sdt")) control = true;
+			else if (is(e, W, "p") || is(e, W, "tbl") || is(e, W, "tr") || is(e, W, "tc") || is(e, W, "r")) return false;
+		}
+		int[] n = new int[4];
+		count(content, false, n);
+		return control && n[0] + n[1] + n[2] == 0 && n[3] > 0;
+	}
+
+	/** Whether a control holds a table row, more than one cell, a table which isn't one cell alone, or other controls, as {@link org.docx4j.model.datastorage.LinkedPlace} has it. */
+	private static boolean roundMoreThanOneValue(Element sdt) {
+		for (Element inner : iter(child(sdt, W, "sdtContent"), W, "sdt")) {
+			Element tag = child(child(inner, W, "sdtPr"), W, "tag");
+			if (tag == null || !org.docx4j.model.datastorage.LinkedPlace.isStructure(w(tag, "val"))) return true;
+		}
 		int[] n = new int[4]; // cells, tables, rows outside a table, others
 		count(child(sdt, W, "sdtContent"), false, n);
 		boolean one = n[0] == 1 && n[1] <= 1 && n[2] == 0 && n[3] == 0;

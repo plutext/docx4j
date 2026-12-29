@@ -208,3 +208,10 @@ In `word` mode, as Word's saves have it:
 - `repaired` is `word`. The package isn't changed.
 
 The inspector reports `sdt.stored_surface` for these only where the value is what is read. Tests: `BoundControlTextTest`.
+
+**Controls inside a linked control, the same day** (CR-106 section 6 has the reason and the shapes): read as the row and the larger table
+are, the inner controls by their own values. In `word` mode the outer value, but where it holds nothing but another control the inner one's.
+
+**Plain text linked by `w15:dataBinding`**, with no type, is read as its value, as Word shows it (docx4j-core-ts's round
+`core-ts-bound-kinds`). A Flat OPC value is still read as stored, and so is one with an explicit `w:richText`.
+Tests: `LinkedPlaceTest`.

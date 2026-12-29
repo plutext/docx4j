@@ -30,11 +30,9 @@ import org.slf4j.LoggerFactory;
  * <li>{@link #NONE} (the default): such a package is refused, naming what is wrong.</li>
  * <li>{@link #WORD}: Word's prompt answered in advance. The package reads as Word's repair gives it, and
  * what was repaired is recorded ({@link org.docx4j.openpackaging.packages.OpcPackage#getLoadFindings()}).
- * The text model then reads a bound content control round a table row, several cells or a larger table as Word's
- * repair leaves it, its value in one cell; the package itself isn't changed (since 17.3.10, CR-072).</li>
+ * See below for bound content controls.</li>
  * <li>{@link #ALL}: as {@link #WORD}, and docx4j's own repairs too, of shapes Word won't open (the WD's
- * {@code repair: all}, REQ-207). A file docx4j has no repair for is still refused. Such a bound control is read
- * as stored, as by {@link #NONE}, since Word's repair deletes text.</li>
+ * {@code repair: all}, REQ-207). A file docx4j has no repair for is still refused.</li>
  * </ul>
  *
  * <p>docx4j's own repairs, each recorded as its load finding, which the text model raises as a warning:
@@ -43,6 +41,17 @@ import org.slf4j.LoggerFactory;
  * through its repair: the internal target is read, the {@code External} relationship dropped, so a save writes
  * none, and its URL never fetched; {@code package.external_main_part}, selector the part read, detail the URL
  * as written.</li>
+ * </ul>
+ *
+ * <p>A content control bound to one value but round more than one value's place (a table row, several cells, a larger
+ * table, other controls) is one Word reads only through a repair, which writes the value and deletes the rest (since
+ * 17.3.10; CR-072, CR-106):
+ * <ul>
+ * <li>Under {@link #WORD} the text model reads the control as that repair leaves it, and changes nothing;
+ * {@code Docx4J.bind} makes the repair in the package it binds, so a save after it has the repair. The load doesn't
+ * make it: a package loaded and saved, and not bound, keeps the control as it was, and Word will still repair it.</li>
+ * <li>Under {@link #NONE} and {@link #ALL} nothing is repaired for these: the control and its content are read, and left
+ * by binding, as they are.</li>
  * </ul>
  *
  * @since 17.3.6 (CR-075 phase 1; {@link #ALL} CR-075 phase 5)

@@ -84,6 +84,16 @@ final class BoundValues {
 		return n instanceof Attr ? ((Attr) n).getValue() : n.getTextContent();
 	}
 
+	/** Whether the node a binding names holds elements: Word doesn't put the text of all of them in place of what a control holds. */
+	boolean hasElements(CTDataBinding binding, String path) {
+		NodeList nodes = nodes(binding, path);
+		if (nodes == null || nodes.getLength() == 0) return false;
+		for (Node n = nodes.item(0).getFirstChild(); n != null; n = n.getNextSibling()) {
+			if (n.getNodeType() == Node.ELEMENT_NODE) return true;
+		}
+		return false;
+	}
+
 	/** The nodes a binding's store has at an XPath; null where the store or the XPath can't be read. */
 	NodeList nodes(CTDataBinding binding, String path) {
 		if (pkg == null || binding == null || path == null || binding.getStoreItemID() == null) return null;
@@ -110,21 +120,22 @@ final class BoundValues {
 	/**
 	 * Whether the control shows its bound value as text (REQ-509): with {@code w:text}, a list, a date or a check box; or
 	 * with {@code w:richText} or no type, which Word binds as plain text. Not a control whose tag says it holds OpenDoPE's
-	 * XHTML or Flat OPC, nor a rich-text one bound by {@code w15:dataBinding}, whose value is a document (Word 2013's
-	 * rich-text binding), not its text.
+	 * XHTML or Flat OPC, nor a {@code w:richText} one bound by {@code w15:dataBinding}, whose value is a document (Word
+	 * 2013's rich-text binding), not its text; with no type, that depends on the value ({@link #shown}).
 	 */
 	static boolean showsText(SdtPr pr) {
 		if (pr == null || pr.getDataBinding() == null) return false;
-		boolean typed = false, w15 = false;
+		boolean typed = false, w15 = false, rich = false;
 		for (Object o : pr.getRPrOrAliasOrLock()) {
 			String name = Extractor.name(o);
 			if (NOT_TEXT.contains(name)) return false;
+			rich |= "richText".equals(name);
 			if ("text".equals(name) || "date".equals(name) || "dropDownList".equals(name) || "comboBox".equals(name) || "checkbox".equals(name)) typed = true;
 			if (o instanceof JAXBElement && ((JAXBElement<?>) o).getValue() == pr.getDataBinding()) {
 				w15 = !WML.equals(((JAXBElement<?>) o).getName().getNamespaceURI());
 			}
 		}
-		if (w15 && !typed) return false;
+		if (w15 && !typed && rich) return false;
 		if (pr.getTag() == null || pr.getTag().getVal() == null || !pr.getTag().getVal().contains("od:")) return true;
 		Map<String, String> tag = QueryString.parseQueryString(pr.getTag().getVal(), true);
 		return !"application/xhtml+xml".equals(tag.get(OpenDoPEHandler.BINDING_CONTENTTYPE))
@@ -135,9 +146,11 @@ final class BoundValues {
 
 	/**
 	 * What the control shows for a bound value: a date in its format, a list's item by its display text, a check box's
-	 * character, else the value itself. Null where that can't be said (a date control with no format).
+	 * character, else the value itself. Null where that can't be said: a date control with no format, or a Flat OPC document
+	 * linked by {@code w15:dataBinding}.
 	 */
 	static String shown(SdtPr pr, String value, WordprocessingMLPackage pkg, String defaultLanguage) {
+		if (value.contains(FLAT_OPC) && holdsADocument(pr)) return null;
 		CTSdtCheckbox checkbox = (CTSdtCheckbox) pr.getByClass(CTSdtCheckbox.class);
 		if (checkbox != null) {
 			boolean checked = "true".equals(value) || "1".equals(value); // Word reads anything else as false
@@ -146,6 +159,19 @@ final class BoundValues {
 		CTSdtDate date = (CTSdtDate) pr.getByClass(CTSdtDate.class);
 		if (date != null) return value.trim().isEmpty() ? "" : BindingTraverserXSLT.dateText(date, value, pkg, defaultLanguage);
 		return ListControls.displayTextFor(pr, value);
+	}
+
+	private static final String FLAT_OPC = "http://schemas.microsoft.com/office/2006/xmlPackage";
+
+	/** Whether a control has a {@code w15:dataBinding} and no type: what it shows for a Flat OPC value is that document. */
+	private static boolean holdsADocument(SdtPr pr) {
+		boolean w15 = false;
+		for (Object o : pr.getRPrOrAliasOrLock()) {
+			String name = Extractor.name(o);
+			if ("dataBinding".equals(name)) w15 = o instanceof JAXBElement && !WML.equals(((JAXBElement<?>) o).getName().getNamespaceURI());
+			else if ("text".equals(name) || "date".equals(name) || "dropDownList".equals(name) || "comboBox".equals(name) || "checkbox".equals(name)) return false;
+		}
+		return w15;
 	}
 
 	/** The character a check box declares for a state ({@code w14:val}, in hex), else Word's usual one. */

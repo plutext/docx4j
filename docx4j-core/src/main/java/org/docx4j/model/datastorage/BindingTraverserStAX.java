@@ -165,7 +165,7 @@ public class BindingTraverserStAX extends BindingTraverserCommonImpl {
 			}			
 			
 			SdtPr.Picture pic = getPicture(sdtPr);
-			if (isBoundRowOrCells(sdt)) {
+			if (LinkedPlace.holdsMoreThanOneValue(sdt)) {
 				warnLeftAsItIs(sdt); // CR-106; the controls inside it are bound
 				BindingTraverserNonXSLT traverser = new BindingTraverserNonXSLT();
 				traverser.setDomToXPathMap(domToXPathMap);

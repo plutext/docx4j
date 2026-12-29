@@ -95,11 +95,7 @@ public class BindingTraverserNonXSLT extends BindingTraverserCommonImpl {
 
 		BindingTraversor bt = new BindingTraversor();
 		// CR-021: ALL - binding results must land in every branch
-		try {
-			new TraversalUtil(clone, bt, McMode.ALL);
-		} catch (UnbindableControlException e) {
-			throw new Docx4JException(e.getMessage(), e);
-		}
+		new TraversalUtil(clone, bt, McMode.ALL);
 
 		return clone;
 	}
@@ -126,11 +122,7 @@ public class BindingTraverserNonXSLT extends BindingTraverserCommonImpl {
 
 		BindingTraversor bt = new BindingTraversor();
 		// CR-021: ALL - binding results must land in every branch
-		try {
-			new TraversalUtil(jaxbObject, bt, McMode.ALL);
-		} catch (UnbindableControlException e) {
-			throw new Docx4JException(e.getMessage(), e);
-		}
+		new TraversalUtil(jaxbObject, bt, McMode.ALL);
 
 	}
 
@@ -378,7 +370,7 @@ public class BindingTraverserNonXSLT extends BindingTraverserCommonImpl {
 				// CR-058 D4: a w:storeItemID naming no part, with no part the XPath fits: the control is
 				// left as it is (Word shows its surface); bind.xslt's guard does the same. Strict: thrown.
 
-			} else if (isBoundRowOrCells(sdt)) {
+			} else if (LinkedPlace.holdsMoreThanOneValue(sdt)) {
 				warnLeftAsItIs(sdt); // CR-106; the controls inside it are bound as the traversal goes on
 
 			} else if (sdtPr.getDataBinding()!=null && pic!=null

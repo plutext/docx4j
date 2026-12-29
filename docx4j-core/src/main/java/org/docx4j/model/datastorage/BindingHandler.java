@@ -378,6 +378,10 @@ public class BindingHandler {
 				traverser = new BindingTraverserXSLT();
 			}
 
+			if (org.docx4j.model.text.LinkedPlaceRepair.isAskedFor(wordMLPackage)) {
+				org.docx4j.model.text.LinkedPlaceRepair.apply(wordMLPackage, part.getJaxbElement());
+			}
+
 			if (traverser instanceof BindingTraverserCommonImpl) {
 				// since 17.0.4 all implementations can use the XPath result cache
 				((BindingTraverserCommonImpl)traverser).setDomToXPathMap(this.domToXPathMap);

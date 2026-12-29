@@ -69,8 +69,98 @@ Now (Jason, 30 December 2026: "yes, make the smaller change"):
 - **A cell** is bound by each binder: what is converted goes inside the cell there is, which keeps its `w:tcPr`, and is given a
   last paragraph where it would end with a table (`docs/developer/word-table-rules.md`). Of several cells the first is bound, and
   the others are kept. Whether the value is empty depends on the data, so a template's author may never see it fail.
-- **A row** fails with each binder, whatever the data, as a `Docx4JException` which names the control and says what to do. The
-  template is wrong, and the OpenDoPE specification (REQ-057) puts such a control at block level or inside a cell.
+- **A row** is left as it is by each binder, whatever the data, with a WARN which names the control and says what to do, and the rest
+  of the document is bound. The template is wrong, and the OpenDoPE specification (REQ-057) puts such a control at block level or
+  inside a cell. (In 993539fde it failed, naming the control. Jason, later the same day, through the portfolio session: "warn
+  instead of failing on a row linked to XHTML". A row linked to a Word document goes the same way.)
 
 Tests: `TagBoundCellAndRowTest` (the altChunk route). The ImportXHTML route gives the same shapes, checked with ImportXHTML
 17.3.10-SNAPSHOT outside the build. Not opened in Word yet: a cell whose only block is a `w:altChunk` is written as before.
+
+## 6. More than one value's place (30 December 2026)
+
+The same answer for every control linked to one value and round more: Jason, through the portfolio session, on
+`bound_controls_round_more_than_one_value.md`: "for docx4j 17.3.10, I would like to get as much correct as possible, rather than
+deferring to a later release". `LinkedPlace` is the one test of it, for the binders (`bind.xslt` states it again), writing back
+to the data, and the text model.
+
+| The linked control holds | Until now | Now |
+|---|---|---|
+| a table of more than one cell | cut to one cell | left, with the WARN |
+| a table and a paragraph | cut to a table of one cell | left, with the WARN |
+| other controls | the value written over them | left, with the WARN; the linked ones inside are bound |
+| nothing but another control | `Docx4J.bind` threw | left, with the WARN; the inner one is bound |
+| a bookmark, then a paragraph or a table of one cell | threw, but for `bind.xslt` | bound |
+
+- A control inside whose tag only states OpenDoPE structure (`od:condition`, `od:repeat`, `od:rptd`, `od:RptPosCon`, `od:component`)
+  doesn't count: such controls are still there when values are written, and the field round one is filled as before.
+- **`repair: word`:** the part is repaired first as Word does (`LinkedPlaceRepair`), then bound. What Word keeps is kept: where the
+  stored text is the value already, where a placeholder shows an empty value, and where the link is to an element holding others. A
+  row's control goes round the one cell left, since Word repairs its own form again. The repair is made by `Docx4J.bind`, in the package it
+  binds, and not by the load, so a load and a save without a bind don't write it; `RepairMode`'s javadoc says so. At `all`
+  nothing is repaired for these.
+- **Linked by its `od:xpath` tag alone,** plain text: left alike (Jason, the same way: "leave tag-only fields around rows and tables
+  unfilled with a warning"). Word doesn't act on the tag, so there is no repair to avoid; the reason is that a template's content
+  isn't deleted. A template could have relied on the old cut, above all round a row of one cell: of 1,893 Word files on hand, 68 with
+  OpenDoPE tags, none does. The CHANGELOG says to check.
+- **XHTML or a Word document,** linked by the tag, may take the place of anything but a row, controls inside it included.
+- **Bookmarks and comment ranges** beside the control's paragraph are kept by the default binder and StAX, as in 17.3.9; an earlier change
+  for 17.3.10 (6a52e7820) dropped them, which left half a bookmark where the other half is outside. `bind.xslt` drops them, and all three drop
+  those inside the paragraph, as before: Word isn't measured there.
+- Unchanged: several paragraphs are one value's place, and are cut to one; an explicit `w:richText`, which docx4j doesn't fill
+  (CR-072 D6).
+
+Measured by Word 365, rounds `cr049-w0`, `cr049-w2` and `cr014-nc`. Over the rounds' 99 files, in `none` and `word`, what is read
+before binding is what each binder writes, and in `word` what Word saved, but for: files with no data; an empty value, for
+which binding writes a placeholder; an explicit `w:richText`; and Word's joining of the next paragraph to a control of two
+paragraphs linked by `w15:dataBinding`. Tests: `LinkedPlaceTest`, over 32 of the files, and `TagBoundCellAndRowTest`.
+
+## 7. Draft: the OpenDoPE specification
+
+For Jason to read. Nothing in `docs/OpenDoPE Specification v3 WD 2026 09 18.docx`, the master, is changed yet. Requirement and
+recommendation numbers are the next free ones.
+
+**"Plain Text Values", the first paragraph.** For:
+
+> The value replaces the control's content. The processor keeps the control's structure: a control whose content is a paragraph, cell, row
+> or table keeps that element and its properties, and the value goes into its first paragraph. A run-level control receives runs directly.
+
+read:
+
+> A control linked to a value stands round one value's place: runs, one or more paragraphs, one table cell, or a table of one cell. The value
+> replaces what is there. The processor keeps the control's structure: a paragraph, cell or table of one cell keeps its properties, and the
+> value goes into its first paragraph. A run-level control receives runs directly.
+>
+> `REQ-079` A template **MUST NOT** place a control linked to a plain text value round more than one value's place: round a table row, several
+> cells, a table of more than one cell, a table and a paragraph, or other content controls. A control whose tag only states a condition, a
+> repeat, a position condition or a component doesn't count as one of those other controls.
+>
+> `REQ-080` Where a template does, a processor **MUST** leave that control and its content as they are, **MUST** still bind the controls inside it, and
+> **SHOULD** give a warning naming it.
+>
+> **NOTE** This holds for a `w:dataBinding`, a `w15:dataBinding` and an `od:xpath` tag alike. Up to the working draft of 18 September 2026 the value
+> replaced a whole row or table, and the text of its other cells was lost. Word can open a document with a `w:dataBinding` placed so only through a
+> repair, which deletes the same text.
+
+**"XHTML" and "Word Fragments".** After REQ-058 and REQ-059:
+
+> `REQ-081` Where such a control is round a table row, a processor **MUST** leave the row as it is, and **SHOULD** give a warning naming the control.
+
+**"Position Conditions".** After REQ-051:
+
+> `REC-010` A template **SHOULD** use a position condition round text or paragraphs, such as the separators of a list.
+>
+> `REC-011` A template **MAY** place a position condition round a whole table row, and **SHOULD NOT** place one round table cells.
+>
+> **NOTE** Round a row it helps only where each instance has several rows, one of which depends on position: a spacer or a "continued" row between items but
+> not after the last, or a heading row for the first item only, which is usually better outside the repeat. For rows of alternating design a table style's
+> banding is better. Round cells it takes them out of some rows and not others, which leaves the table ragged; the one use is a separator column where
+> columns are repeated.
+>
+> **NOTE** An ordinary condition can often do the same by testing the data: `boolean(/invoice[1]/items/item[1]/following-sibling::item)` is true for every item but
+> the last, in each boolean conversion mode. It counts the nodes in the data, though. A position condition counts the instances shown (REQ-050), so it is still right
+> where the last item is hidden by a condition of its own, and it needs no change for a repeat over a filtered list.
+
+**What was run** (docx4j 17.3.9): three items, a data condition as above and a position condition `position()<last()` beside each other. In the Java, XPath 1.0 and
+XPath 2.0 modes both hold for the first two items. With the third hidden by its own condition, the data condition still holds for the second item, and the position
+condition doesn't.

@@ -221,14 +221,17 @@ public class BoundControlTextTest {
 		assertEquals("Heading2", block.getStyle());
 	}
 
-	/** What isn't shown as its value's text: OpenDoPE's XHTML, a picture, and rich text bound by w15:dataBinding (Flat OPC). */
+	/** What isn't shown as its value's text: OpenDoPE's XHTML, a picture, and a document (Flat OPC) bound by w15:dataBinding. */
 	@Test
 	public void theOnesLeftAsStored() throws Exception {
 		String xml = "<a><v>VALUE</v></a>";
 		assertEquals("old\n", text(document(p(control("<w:tag w:val='od:xpath=x1&amp;od:ContentType=application/xhtml+xml'/>", "/a/v", r("old"))), xml)));
 		assertEquals("old\n", text(document(p(control("<w:picture/>", "/a/v", r("old"))), xml)));
-		String rich = "<w:sdt><w:sdtPr>" + binding("w15", "/a/v") + "</w:sdtPr><w:sdtContent>" + r("old") + "</w:sdtContent></w:sdt>";
-		assertEquals("old\n", text(document(p(rich), xml)));
+		String w15 = "<w:sdt><w:sdtPr>" + binding("w15", "/a/v") + "</w:sdtPr><w:sdtContent>" + r("old") + "</w:sdtContent></w:sdt>";
+		assertEquals("Word shows plain text linked so", "VALUE\n", text(document(p(w15), xml)));
+		String flat = "<a><v>&lt;pkg:package xmlns:pkg=\"http://schemas.microsoft.com/office/2006/xmlPackage\"/></v></a>";
+		assertEquals("old\n", text(document(p(w15), flat)));
+		assertEquals("old\n", text(document(p(w15.replace("</w:sdtPr>", "<w:richText/></w:sdtPr>")), xml)));
 		assertEquals("no such node", "old\n", text(document(p(control("", "/a/other", r("old"))), xml)));
 	}
 

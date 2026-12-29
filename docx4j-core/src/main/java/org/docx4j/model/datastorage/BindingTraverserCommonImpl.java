@@ -490,7 +490,6 @@ public abstract class BindingTraverserCommonImpl implements BindingTraverserInte
 			JaxbXmlPart sourcePart,
 			Map<String, org.opendope.xpaths.Xpaths.Xpath> xpathsMap) {
 
-		refuseRow(sdt);
 		try {
 			org.w3c.dom.Document sdtPrDoc = XmlUtils.marshaltoW3CDomDocument(sdt.getSdtPr());
 			String[] hints = shapeHints(sdt);
@@ -533,7 +532,6 @@ public abstract class BindingTraverserCommonImpl implements BindingTraverserInte
 			Map<String, org.opendope.xpaths.Xpaths.Xpath> xpathsMap) {
 
 		if (sdt.getSdtPr().getTag()==null) return;
-		refuseRow(sdt);
 		String[] hints = shapeHints(sdt);
 
 		DocumentFragment frag = BindingTraverserXSLT.convertFlatOPC(
@@ -584,28 +582,6 @@ public abstract class BindingTraverserCommonImpl implements BindingTraverserInte
 		}
 	}
 
-	/**
-	 * Refuses a control round a table row which its tag binds to XHTML or to a Word document: neither can take a row's
-	 * place, so the template is wrong whatever the data.
-	 * @throws UnbindableControlException which traverseToBind makes a Docx4JException
-	 */
-	private static void refuseRow(SdtElement sdt) {
-		if (rowsAndCells(sdt.getSdtContent().getContent())[0] == 0) return;
-		SdtPr sdtPr = sdt.getSdtPr();
-		throw new UnbindableControlException(aliasOf(sdtPr), sdtPr.getTag() == null ? null : sdtPr.getTag().getVal());
-	}
-
-	/** A control in the template which can't be bound as it is; unchecked, to pass through a traversal. */
-	static class UnbindableControlException extends RuntimeException {
-		private static final long serialVersionUID = 1L;
-
-		UnbindableControlException(String alias, String tag) {
-			super("The content control " + (alias != null && !alias.isEmpty() ? "titled \"" + alias : "tagged \"" + tag)
-					+ "\" is around a table row, but it is bound to XHTML or a Word document, which can't replace a row."
-					+ " In the template, put the control inside a cell instead.");
-		}
-	}
-
 	/** What to call a control in a message: its title, else its tag. */
 	static String nameOf(String alias, String tag) {
 		return alias != null && !alias.isEmpty() ? alias : tag != null && !tag.isEmpty() ? tag : "with no title or tag";
@@ -627,6 +603,13 @@ public abstract class BindingTraverserCommonImpl implements BindingTraverserInte
 	 */
 	private static Object firstOf(List<Object> content) {
 		Object first = content.isEmpty() ? null : XmlUtils.unwrap(content.get(0));
+		for (Object o : content) {
+			// past a bookmark or other marker before the first block, which until 17.3.10 made the control a run-level one
+			if (LinkedPlace.isPlace(XmlUtils.unwrap(o))) {
+				first = XmlUtils.unwrap(o);
+				break;
+			}
+		}
 		if (first instanceof org.docx4j.mce.AlternateContent) {
 			return firstOf(McSelection.select((org.docx4j.mce.AlternateContent) first));
 		}
@@ -719,66 +702,11 @@ public abstract class BindingTraverserCommonImpl implements BindingTraverserInte
 		}
 	}
 
-	/**
-	 * Whether a control with a {@code w:dataBinding} wraps a table row, or several cells, which binding leaves as they
-	 * are (CR-106). Word says it found unreadable content in a document with a bound control round a row, whatever the row
-	 * holds, one cell holding the value already included, and one round several cells (Word 365, docx4j-python's round
-	 * cr049-w0). Until 17.3.10 the value was written into the first cell and the others were taken out, which lost their
-	 * text and mended nothing. Not a {@code w15:repeatingSection}, which wraps rows by design; nor an {@code od:RptPosCon},
-	 * whose {@code w:dataBinding} is a condition on the item's position, not a value.
-	 *
-	 * @since 17.3.10
-	 */
-	static boolean isBoundRowOrCells(SdtElement sdt) {
-		SdtPr sdtPr = sdt.getSdtPr();
-		if (sdtPr == null || sdtPr.getDataBinding() == null || sdt.getSdtContent() == null) return false;
-		if (sdtPr.getTag() != null && sdtPr.getTag().getVal() != null && sdtPr.getTag().getVal().contains(OpenDoPEHandler.BINDING_ROLE_RPT_POS_CON)) return false;
-		for (Object o : sdtPr.getRPrOrAliasOrLock()) {
-			if (o instanceof JAXBElement) {
-				String name = ((JAXBElement<?>) o).getName().getLocalPart();
-				if (name.equals("repeatingSection") || name.equals("repeatingSectionItem")) return false;
-			}
-		}
-		int[] rowsAndCells = rowsAndCells(sdt.getSdtContent().getContent());
-		return rowsAndCells[0] > 0 || rowsAndCells[1] > 1;
-	}
-
-	/** The rows and the cells a control wraps, through the controls inside it; of an mc:AlternateContent, the branch with most. */
-	private static int[] rowsAndCells(List<Object> content) {
-		int[] n = new int[2];
-		for (Object o : content) {
-			Object v = XmlUtils.unwrap(o);
-			if (v instanceof Tr) {
-				n[0]++;
-			} else if (v instanceof Tc) {
-				n[1]++;
-			} else if (v instanceof SdtElement && ((SdtElement) v).getSdtContent() != null) {
-				int[] inner = rowsAndCells(((SdtElement) v).getSdtContent().getContent());
-				n[0] += inner[0];
-				n[1] += inner[1];
-			} else if (v instanceof org.docx4j.mce.AlternateContent) {
-				org.docx4j.mce.AlternateContent ac = (org.docx4j.mce.AlternateContent) v;
-				int[] most = new int[2];
-				List<List<Object>> branches = new ArrayList<List<Object>>();
-				for (org.docx4j.mce.AlternateContent.Choice c : ac.getChoice()) branches.add(c.getAny());
-				if (ac.getFallback() != null) branches.add(ac.getFallback().getAny());
-				for (List<Object> branch : branches) {
-					int[] inner = rowsAndCells(branch);
-					most[0] = Math.max(most[0], inner[0]);
-					most[1] = Math.max(most[1], inner[1]);
-				}
-				n[0] += most[0];
-				n[1] += most[1];
-			}
-		}
-		return n;
-	}
-
-	/** Says which control was left as it is ({@link #isBoundRowOrCells}). */
+	/** Says which control was left as it is ({@link LinkedPlace}). */
 	static void warnLeftAsItIs(SdtElement sdt) {
 		SdtPr sdtPr = sdt.getSdtPr();
 		BindingTraverserXSLT.leftAsItIs(aliasOf(sdtPr),
-				sdtPr.getTag() == null ? null : sdtPr.getTag().getVal(), sdtPr.getDataBinding().getXpath());
+				sdtPr.getTag() == null ? null : sdtPr.getTag().getVal(), sdtPr.getDataBinding() == null ? null : sdtPr.getDataBinding().getXpath());
 	}
 
 	/**
@@ -787,7 +715,7 @@ public abstract class BindingTraverserCommonImpl implements BindingTraverserInte
 	 * than one paragraph, or a table and a paragraph (Jason's runs of 2026-10-23; core-ts's check 56): until 17.3.10
 	 * the template's later blocks were kept after the value, so binding left such a template unopenable where bind.xslt
 	 * mended it.  A control round one cell follows bind.xslt too, and Word opens what it writes (docx4j-python's round
-	 * cr049-w0); one round a row or several cells isn't bound ({@link #isBoundRowOrCells}), unless by its tag alone.
+	 * cr049-w0); one round more than one value's place isn't bound ({@link LinkedPlace}).
 	 * @return false, and nothing changed, where the first block came from inside an {@code mc:AlternateContent}
 	 */
 	private static boolean onlyFirst(List<Object> sdtContent, Object first, List<Object> further) {
@@ -799,10 +727,26 @@ public abstract class BindingTraverserCommonImpl implements BindingTraverserInte
 			}
 		}
 		if (item == null) return false;
+		List<Object> kept = new ArrayList<Object>();
+		for (Object o : sdtContent) {
+			if (o == item) {
+				kept.add(item);
+				kept.addAll(further);
+			} else if (isRangeMarker(o)) {
+				kept.add(o);
+			}
+		}
 		sdtContent.clear();
-		sdtContent.add(item);
-		sdtContent.addAll(further);
+		sdtContent.addAll(kept);
 		return true;
+	}
+
+	/** A bookmark's start or end, or a comment range's, whose other half may be outside the control: kept beside the block, as until 17.3.9. */
+	private static boolean isRangeMarker(Object o) {
+		if (o instanceof org.docx4j.wml.CommentRangeStart || o instanceof org.docx4j.wml.CommentRangeEnd) return true;
+		if (!(o instanceof JAXBElement)) return false;
+		String name = ((JAXBElement<?>) o).getName().getLocalPart();
+		return "bookmarkStart".equals(name) || "bookmarkEnd".equals(name) || "commentRangeStart".equals(name) || "commentRangeEnd".equals(name);
 	}
 
 	private void fillTc(Tc tc, List<Object> contents, List<Object> paragraphs) {

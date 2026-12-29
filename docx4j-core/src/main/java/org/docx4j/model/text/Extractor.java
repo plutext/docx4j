@@ -68,10 +68,10 @@ import org.docx4j.model.listnumbering.NumberingState;
 import org.docx4j.model.listnumbering.NumberingStates;
 import org.docx4j.model.revisions.ResolvedView;
 import org.docx4j.model.revisions.RevisionDates;
+import org.docx4j.model.datastorage.LinkedPlace;
 import org.docx4j.openpackaging.contenttype.ContentTypes;
 import org.docx4j.openpackaging.exceptions.Docx4JException;
 import org.docx4j.openpackaging.exceptions.Docx4JRuntimeException;
-import org.docx4j.openpackaging.io3.RepairMode;
 import org.docx4j.openpackaging.packages.LoadFinding;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.openpackaging.parts.JaxbXmlPart;
@@ -767,14 +767,15 @@ final class Extractor {
 				SdtElement sdt = (SdtElement) v;
 				String bound = bound(sdt, address);
 				BoundCells around = bound == null ? null : new BoundCells(sdt);
-				if (around != null && around.table) {
+				if (around != null && (around.table || around.controls)) {
 					boolean repaired = !around.one && repairLeavesValue(sdt, bound);
-					if (around.one || (repaired && around.tableOnly)) {
+					if (around.onlyAControl) {
+						bound = null; // its own text; it is what Word's repair leaves too
+					} else if (around.one || (repaired && around.tableOnly)) {
 						// the value, in the table's one cell (REQ-509)
 						valueInFirstCell(around, bound, () -> blocks(sdt.getSdtContent().getContent(), address, story, sink, state));
 						continue;
-					}
-					if (!repaired) bound = null; // the stored text; of a table and something else, Word's repair leaves a paragraph
+					}					else if (!repaired) bound = null; // the stored text; of a table and something else, Word's repair leaves a paragraph
 				}
 				if (bound != null) {
 					// bound at block level: its value as one paragraph (REQ-509)
@@ -1065,12 +1066,16 @@ final class Extractor {
 		final boolean table, tableOnly;
 		/** Whether it is round one cell, or one table of one cell. */
 		final boolean one;
+		/** Whether it holds other controls, but for those which only state OpenDoPE structure; whether it holds nothing but one. */
+		final boolean controls, onlyAControl;
 
 		BoundCells(SdtElement sdt) {
 			if (sdt.getSdtContent() != null) add(sdt.getSdtContent().getContent(), null, false);
 			table = tables > 0;
 			tableOnly = tables == 1 && others == 0 && cell != null;
-			one = cells == 1 && others == 0 && cell != null && (tables == 1 || row == null);
+			controls = LinkedPlace.holdsControls(sdt);
+			onlyAControl = LinkedPlace.holdsOnlyAControl(sdt);
+			one = !controls && cells == 1 && others == 0 && cell != null && (tables == 1 || row == null);
 		}
 
 		private void add(List<Object> content, Tr in, boolean outOfView) {
@@ -1105,14 +1110,10 @@ final class Extractor {
 	 * the value already, Word keeps the cells.
 	 */
 	private boolean repairLeavesValue(SdtElement sdt, String value) {
-		if (!readsWordsRepair(pkg) || value.equals(showingPlaceholder(sdt.getSdtPr()) ? "" : surfaceText(sdt))) return false;
+		if (!LinkedPlaceRepair.isAskedFor(pkg) || boundValues().hasElements(sdt.getSdtPr().getDataBinding(), itemPath(sdt.getSdtPr().getDataBinding().getXpath()))
+				|| value.equals(showingPlaceholder(sdt.getSdtPr()) ? "" : surfaceText(sdt))) return false;
 		repairFollowed = true;
 		return true;
-	}
-
-	static boolean readsWordsRepair(org.docx4j.openpackaging.packages.OpcPackage pkg) {
-		RepairMode mode = pkg.getRepairMode() != null ? pkg.getRepairMode() : RepairMode.fromProperty();
-		return mode == RepairMode.WORD;
 	}
 
 	/** Whether a reading followed Word's repair of a bound control, which {@code repaired} then says. */
@@ -1511,7 +1512,7 @@ final class Extractor {
 			} else if (v instanceof SdtElement) {
 				SdtElement sdt = (SdtElement) v;
 				if (repeated(sdt, address, content -> rows(content, address, story, table, state))) continue;
-				String bound = bound(sdt, address); // raises sdt.binding_differs; its value is shown only by Word's repair (REQ-509)
+				String bound = onlyCell != null ? null : bound(sdt, address); // raises sdt.binding_differs; its value is shown only by Word's repair (REQ-509)
 				BoundCells around = bound == null ? null : new BoundCells(sdt);
 				if (around != null && around.cell != null && repairLeavesValue(sdt, bound)) {
 					valueInFirstCell(around, bound, () -> rows(sdt.getSdtContent().getContent(), address, story, table, state));
@@ -1641,6 +1642,7 @@ final class Extractor {
 			} else if (v instanceof SdtElement) {
 				SdtElement sdt = (SdtElement) v;
 				String bound = bound(sdt, para.block.address);
+				if (bound != null && LinkedPlace.holdsControls(sdt) && !repairLeavesValue(sdt, bound)) bound = null; // what it holds is read
 				if (bound != null) {
 					text(para, bound, false, state);
 					continue;
@@ -3149,7 +3151,7 @@ final class Extractor {
 				|| "proofErr".equals(name);
 	}
 
-	private static boolean showingPlaceholder(SdtPr sdtPr) {
+	static boolean showingPlaceholder(SdtPr sdtPr) {
 		if (sdtPr == null) return false;
 		for (Object o : sdtPr.getRPrOrAliasOrLock()) {
 			if (o instanceof JAXBElement && "showingPlcHdr".equals(((JAXBElement<?>) o).getName().getLocalPart())) {

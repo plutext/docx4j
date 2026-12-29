@@ -101,6 +101,9 @@
 	<xsl:variable name="parent" select="local-name(ancestor::*[self::w:body or self::w:hdr or self::w:ftr or self::w:p or self::w:r or self::w:tbl or self::w:tr or self::w:tc][1])" />
 	<xsl:variable name="child"  select="local-name(descendant::*[self::w:p or self::w:r or self::w:t or self::w:tbl or self::w:tr or self::w:tc][1])" />
   	
+	<!-- linked by its tag to XHTML or a Word document -->
+	<xsl:variable name="rich" select="contains($tag, 'od:ContentType=application/xhtml+xml') or contains($tag, 'od:progid=Word.Document')" />
+
   	<xsl:choose>
   	
   		<xsl:when test="contains(string(w:sdtPr/w:tag/@w:val), 'w15:resultRepeatZero')">
@@ -125,16 +128,29 @@
 			     <xsl:copy-of select="."/>
 		</xsl:when>
 
-		<!-- CR-106: a bound control round a row, or round several cells, is left as it is, since Word can't read one
-		     without repairing it whatever is written there; the controls inside it are bound. $parent is the control's
-		     nearest block, so 'tbl' is a control round rows. Not a repeating section, which wraps rows by design, nor an
-		     od:RptPosCon, whose w:dataBinding is a condition on the item's position. -->
-  		<xsl:when test="(w:sdtPr/w:dataBinding or w:sdtPr/w15:dataBinding)
+		<!-- CR-106: a linked control round more than one value's place (a row, several cells, a table of more than one cell, a
+		     table and a paragraph, or other controls) is left as it is, since Word can't read one without repairing it whatever is
+		     written there; the controls inside it are bound. As LinkedPlace has it. $parent is the control's nearest block, so 'tbl'
+		     is a control round rows. Not a repeating section, which wraps rows by design, nor an od:RptPosCon, whose w:dataBinding
+		     is a condition on the item's position; a control whose tag only states OpenDoPE structure doesn't count as one inside.
+		     A link only an od:xpath tag states counts too; XHTML or a Word document may take the place of anything but a row. -->
+  		<xsl:when test="(w:sdtPr/w:dataBinding or w:sdtPr/w15:dataBinding
+  								or (contains($tag, 'od:xpath') and not(contains($tag, 'od:Handler=picture') or contains($tag, 'od:condition') or contains($tag, 'od:repeat')
+  									or contains($tag, 'od:rptd') or contains($tag, 'od:component') or contains($tag, 'od:resultConditionFalse') or contains($tag, 'od:resultRepeatZero'))))
   						and not(w:sdtPr/w15:repeatingSection or w:sdtPr/w15:repeatingSectionItem)
   						and not(contains($tag, 'od:RptPosCon'))
-  						and ($parent='tbl' or ($parent='tr'
-  							and count(w:sdtContent//w:tc[count(ancestor::w:tc)=count(current()/ancestor::w:tc)
-  									and count(ancestor::mc:Fallback)=count(current()/ancestor::mc:Fallback)]) &gt; 1))">
+  						and ($parent='tbl'
+  							or ((not($rich) or (w:sdtPr/w:dataBinding or w:sdtPr/w15:dataBinding) and not(w:sdtContent//w:tbl[count(ancestor::w:tc)=count(current()/ancestor::w:tc)]))
+  								and count(w:sdtContent//w:tc[count(ancestor::w:tc)=count(current()/ancestor::w:tc)
+  									and count(ancestor::mc:Fallback)=count(current()/ancestor::mc:Fallback)]) &gt; 1)
+  							or (not($rich) and (
+  								w:sdtContent//w:sdt[not(w:sdtPr/w:tag[contains(@w:val, 'od:condition') or contains(@w:val, 'od:repeat')
+  									or contains(@w:val, 'od:rptd') or contains(@w:val, 'od:RptPosCon') or contains(@w:val, 'od:component')
+  									or contains(@w:val, 'od:resultConditionFalse') or contains(@w:val, 'od:resultRepeatZero')])]
+  								or (not($parent='p' or $parent='r') and w:sdtContent/w:sdt and not(w:sdtContent/*[self::w:p or self::w:tbl or self::w:tr or self::w:tc or self::w:altChunk or self::mc:AlternateContent]))
+  								or (w:sdtContent//w:tbl[count(ancestor::w:tc)=count(current()/ancestor::w:tc)]
+  									and (not(w:sdtContent//w:tc[count(ancestor::w:tc)=count(current()/ancestor::w:tc)])
+  										or w:sdtContent//*[self::w:p or self::w:altChunk][count(ancestor::w:tc)=count(current()/ancestor::w:tc)])))))">
 			<xsl:variable name="dummy" select="java:org.docx4j.model.datastorage.BindingTraverserXSLT.leftAsItIs(
 						string(w:sdtPr/w:alias/@w:val), $tag, string((w:sdtPr/w:dataBinding | w:sdtPr/w15:dataBinding)[1]/@w:xpath))" />
 			<xsl:copy>
@@ -371,18 +387,6 @@
 			</xsl:copy>
 		</xsl:when>
   	
-		<!-- A control round a row which its tag binds to XHTML or to a Word document: neither can take a row's place, so
-		     binding fails, naming the control (since 17.3.10; it failed before, or lost the row, without saying why). -->
-  		<xsl:when test="$parent='tbl' and w:sdtContent//w:tr
-  						and (contains($tag, 'od:ContentType=application/xhtml+xml') or contains($tag, 'od:progid=Word.Document'))">
-			<xsl:copy>
-				<xsl:copy-of select="w:sdtPr"/>
-				<xsl:value-of select="java:org.docx4j.model.datastorage.BindingTraverserXSLT.refuseRow(
-						$bindingTraverserState, string(w:sdtPr/w:alias/@w:val), $tag)"/>
-				<xsl:copy-of select="w:sdtContent"/>
-			</xsl:copy>
-  		</xsl:when>
-
 		<!-- XHTML round a cell: what is converted goes inside the cell there is, which keeps its w:tcPr and, as Word
 		     requires, ends with a paragraph (since 17.3.10; it took the cell's place, so binding failed). -->
   		<xsl:when test="contains($tag, 'od:ContentType=application/xhtml+xml') and w:sdtContent/w:tc">

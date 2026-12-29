@@ -277,9 +277,6 @@ public class BindingTraverserXSLT extends BindingTraverserCommonImpl {
 				StoreItemResolver.clearStrictFailure();
 				throw strictFailure;
 			}
-			if (bindingTraverserState.unbindable != null) {
-				throw new Docx4JException(bindingTraverserState.unbindable.getMessage(), bindingTraverserState.unbindable);
-			}
 			
 			if (result instanceof DOMResult) {
 	//			if (log.isDebugEnabled()) {
@@ -2384,26 +2381,22 @@ public class BindingTraverserXSLT extends BindingTraverserCommonImpl {
 	}
 
 	/**
-	 * Says that a bound control round a table row, or round several cells, was left as it is (CR-106).
+	 * Says that a bound control round more than one value's place ({@link LinkedPlace}) was left as it is (CR-106).
 	 *
 	 * @return an empty string, for bind.xslt
 	 * @since 17.3.10
 	 */
 	public static String leftAsItIs(String alias, String tag, String xpath) {
-		log.warn("Content control " + nameOf(alias, tag) + ", bound to " + xpath + ", is round a table row or several cells: not bound, and left as it is."
-				+ " Word can't read a document with such a control without repairing it; put a control in each cell instead.");
-		return "";
-	}
-
-	/**
-	 * Records that a control round a table row is bound by its tag to XHTML or to a Word document, which can't take a
-	 * row's place; binding fails once the transform ends, since Xalan would log an exception thrown here, and go on.
-	 *
-	 * @return an empty string, for bind.xslt
-	 * @since 17.3.10
-	 */
-	public static String refuseRow(BindingTraverserState state, String alias, String tag) {
-		if (state.unbindable == null) state.unbindable = new UnbindableControlException(alias, tag);
+		String name = nameOf(alias, tag);
+		if (LinkedPlace.isRichByTag(tag)) {
+			log.warn("Content control " + name + " is round a table row, but is bound to XHTML or a Word document, which can't replace a row: not bound, and left as it is."
+					+ " In the template, put the control inside a cell instead.");
+		} else {
+			log.warn("Content control " + name + ", bound to " + (xpath == null || xpath.isEmpty() ? "what its tag names" : xpath)
+					+ ", is round a table row, several cells, a larger table or other controls: not bound, and left as it is; any bound controls inside it are bound."
+					+ (xpath == null || xpath.isEmpty() ? "" : " Word can't read a document with such a control without repairing it, which deletes text.")
+					+ " In the template, link a control round each value's own place instead.");
+		}
 		return "";
 	}
 
