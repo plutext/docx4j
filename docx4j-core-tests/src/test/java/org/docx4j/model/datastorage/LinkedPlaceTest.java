@@ -63,6 +63,9 @@ public class LinkedPlaceTest {
 			{ "tbl-first", "[NEWVALUE,KEEP2]/[KEEP3,KEEP4]", "[NEWVALUE]" },
 			{ "tbl-merged", "[OLD1]/[OLD3,OLD4]", "[NEWVALUE]" },
 			{ "tbl-para", "[OLD1,OLD2]/[OLD3,OLD4]/OLD5", "NEWVALUE" },
+			{ "para-tbl-one", "OLD1/[OLD2]", "[NEWVALUE]" },
+			{ "tbl-one-para", "[OLD1]/OLD2", "NEWVALUE" },
+			{ "tc-nested", "[HEADA,HEADB]/[OLD1OLD2,RIGHT]/[LASTA,LASTB]", "[HEADA,HEADB]/[NEWVALUE,RIGHT]/[LASTA,LASTB]" },
 			{ "tbl-one-old", null, "[NEWVALUE]" },
 			{ "block-one-w15", null, "NEWVALUE" },
 			{ "tc-two-w15", null, "[HEADA,HEADB]/[NEWVALUE,RIGHT]/[LASTA,LASTB]" },
@@ -126,7 +129,7 @@ public class LinkedPlaceTest {
 	}
 
 	private static String between(String name, String text) {
-		String before = "Before " + name.replace("nested-", "") + "./";
+		String before = "Before " + name.replace("nested-", "").replaceFirst("^(para-tbl-one|tbl-one-para)$", "new-$1") + "./";
 		assertTrue(name + ": " + text, text.startsWith(before) && text.endsWith("/After./"));
 		return text.substring(before.length(), text.length() - "/After./".length());
 	}
@@ -194,6 +197,30 @@ public class LinkedPlaceTest {
 				pkg.getMainDocumentPart().setJaxbElement((Document) XmlUtils.unmarshalString(xml));
 				assertEquals(shape[0] + ", " + binder, shape[1], between("nested-para-text", stored(bound(pkg, binder))));
 			}
+		}
+	}
+
+	/** A cell holding a table keeps it. */
+	@Test
+	public void aNestedTableIsKept() throws Exception {
+		for (String binder : BINDERS) {
+			String xml = XmlUtils.marshaltoString(bound(load(new File(FILES, "tc-nested.docx"), RepairMode.NONE), binder).getMainDocumentPart().getJaxbElement(), true, false);
+			assertTrue(binder, xml.contains(">OLD1<") && xml.contains(">OLD2<") && !xml.contains(">NEWVALUE<"));
+		}
+	}
+
+	/** A table in a text box in the paragraph isn't one the control stands round: the paragraph is one value's place. */
+	@Test
+	public void aTableInATextBox() throws Exception {
+		String box = "<w:r><w:pict><v:shape xmlns:v=\"urn:schemas-microsoft-com:vml\" style=\"width:100pt;height:50pt\"><v:textbox><w:txbxContent>"
+				+ "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"900\"/><w:gridCol w:w=\"900\"/></w:tblGrid><w:tr><w:tc><w:p/></w:tc><w:tc><w:p/></w:tc></w:tr></w:tbl><w:p/>"
+				+ "</w:txbxContent></v:textbox></v:shape></w:pict></w:r>";
+		for (String binder : BINDERS) {
+			WordprocessingMLPackage pkg = load(new File(FILES, "block-one-w15.docx"), RepairMode.NONE);
+			String xml = XmlUtils.marshaltoString(pkg.getMainDocumentPart().getJaxbElement(), true, false);
+			int run = xml.indexOf("<w:r>", xml.indexOf("<w:sdtContent>"));
+			pkg.getMainDocumentPart().setJaxbElement((Document) XmlUtils.unmarshalString(xml.substring(0, run) + box + xml.substring(run)));
+			assertTrue(binder, stored(bound(pkg, binder)).contains("NEWVALUE"));
 		}
 	}
 

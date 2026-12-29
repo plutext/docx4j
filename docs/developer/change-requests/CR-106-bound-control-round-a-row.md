@@ -88,13 +88,14 @@ to the data, and the text model.
 |---|---|---|
 | a table of more than one cell | cut to one cell | left, with the WARN |
 | a table and a paragraph | cut to a table of one cell | left, with the WARN |
+| a cell holding a table | cut to one paragraph, the table deleted | left, with the WARN (P10) |
 | other controls | the value written over them | left, with the WARN; the linked ones inside are bound |
 | nothing but another control | `Docx4J.bind` threw | left, with the WARN; the inner one is bound |
 | a bookmark, then a paragraph or a table of one cell | threw, but for `bind.xslt` | bound |
 
 - A control inside whose tag only states OpenDoPE structure (`od:condition`, `od:repeat`, `od:rptd`, `od:RptPosCon`, `od:component`)
   doesn't count: such controls are still there when values are written, and the field round one is filled as before.
-- **`repair: word`:** the part is repaired first as Word does (`LinkedPlaceRepair`), then bound. What Word keeps is kept: where the
+- **`repair: word`:** of a table and a paragraph Word keeps the last (round `cr049-d`), and so does docx4j. The part is repaired first as Word does (`LinkedPlaceRepair`), then bound. What Word keeps is kept: where the
   stored text is the value already, where a placeholder shows an empty value, and where the link is to an element holding others. A
   row's control goes round the one cell left, since Word repairs its own form again. The repair is made by `Docx4J.bind`, in the package it
   binds, and not by the load, so a load and a save without a bind don't write it; `RepairMode`'s javadoc says so. At `all`
@@ -113,7 +114,7 @@ to the data, and the text model.
 Measured by Word 365, rounds `cr049-w0`, `cr049-w2` and `cr014-nc`. Over the rounds' 99 files, in `none` and `word`, what is read
 before binding is what each binder writes, and in `word` what Word saved, but for: files with no data; an empty value, for
 which binding writes a placeholder; an explicit `w:richText`; and Word's joining of the next paragraph to a control of two
-paragraphs linked by `w15:dataBinding`. Tests: `LinkedPlaceTest`, over 32 of the files, and `TagBoundCellAndRowTest`.
+paragraphs linked by `w15:dataBinding`. Tests: `LinkedPlaceTest`, over 35 of the files, and `TagBoundCellAndRowTest`.
 
 ## 7. Draft: the OpenDoPE specification
 
@@ -132,7 +133,7 @@ read:
 > value goes into its first paragraph. A run-level control receives runs directly.
 >
 > `REQ-079` A template **MUST NOT** place a control linked to a plain text value round more than one value's place: round a table row, several
-> cells, a table of more than one cell, a table and a paragraph, or other content controls. A control whose tag only states a condition, a
+> cells, a table of more than one cell, a table and a paragraph, a table cell which holds a table, or other content controls. A control whose tag only states a condition, a
 > repeat, a position condition or a component doesn't count as one of those other controls.
 >
 > `REQ-080` Where a template does, a processor **MUST** leave that control and its content as they are, **MUST** still bind the controls inside it, and
@@ -160,6 +161,15 @@ read:
 > **NOTE** An ordinary condition can often do the same by testing the data: `boolean(/invoice[1]/items/item[1]/following-sibling::item)` is true for every item but
 > the last, in each boolean conversion mode. It counts the nodes in the data, though. A position condition counts the instances shown (REQ-050), so it is still right
 > where the last item is hidden by a condition of its own, and it needs no change for a repeat over a filtered list.
+
+**Also there** (Jason, 30 December 2026: "decisions as recommended", P9):
+
+> `REC-012` A template **SHOULD NOT** give a position condition's control a `w:dataBinding` or a `w:text`.
+>
+> `REQ-082` A processor **MUST** ignore a `w:dataBinding` on such a control: it doesn't link the control to a value.
+>
+> **NOTE** Authoring tools have written the condition's expression there as well as in the XPaths part. Word can't evaluate it, and where the control is round a
+> table row, the `w:text` alone makes Word offer to repair the document.
 
 **What was run** (docx4j 17.3.9): three items, a data condition as above and a position condition `position()<last()` beside each other. In the Java, XPath 1.0 and
 XPath 2.0 modes both hold for the first two items. With the third hidden by its own condition, the data condition still holds for the second item, and the position

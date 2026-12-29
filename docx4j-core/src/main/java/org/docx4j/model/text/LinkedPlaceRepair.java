@@ -120,6 +120,18 @@ public final class LinkedPlaceRepair {
 		plainText(pr);
 		Tbl tbl = first(content, Tbl.class);
 		P beside = first(content, P.class);
+		if (tbl != null && beside != null) {
+			// Word keeps the last of the two (round cr049-d)
+			for (Object o : content) {
+				Object v = XmlUtils.unwrap(o);
+				if (v instanceof Tbl) {
+					tbl = (Tbl) v;
+					beside = null;
+				} else if (v instanceof P) {
+					beside = (P) v;
+				}
+			}
+		}
 		if (sdt instanceof CTSdtRow) {
 			Tr tr = first(content, Tr.class);
 			if (tr == null) return;

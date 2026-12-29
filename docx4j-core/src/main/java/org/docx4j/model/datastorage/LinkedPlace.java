@@ -41,7 +41,7 @@ import jakarta.xml.bind.JAXBElement;
 
 /**
  * Whether a content control linked to one value stands round the place of more than one: a table row, several cells, a table
- * of more than one cell, a table and a paragraph, or other content controls. Word reads a document with one only through a
+ * of more than one cell, a table and a paragraph, a cell holding a table, or other content controls. Word reads a document with one only through a
  * repair, which writes the value and deletes the rest (Word 365, docx4j-python's rounds cr049-w0, cr049-w2 and cr014-nc). So
  * binding leaves the control as it is, and binds those inside it, and the text model reads its stored text (CR-106, CR-072).
  * Binding does the same where an OpenDoPE tag alone states the link: Word doesn't act on that, but the text would be lost alike.
@@ -61,6 +61,8 @@ public final class LinkedPlace {
 	/** Rows outside a table, cells, tables, and paragraphs or altChunks beside them, not looking inside a cell. */
 	private int rows, cells, tables, others;
 	private final boolean controls, onlyAControl;
+	/** Whether a cell holds a table. */
+	private boolean nestedTable;
 
 	private LinkedPlace(List<Object> content) {
 		count(content, false);
@@ -80,7 +82,7 @@ public final class LinkedPlace {
 		LinkedPlace p = new LinkedPlace(sdt.getSdtContent().getContent());
 		if (sdt instanceof CTSdtRow) return true;
 		if (isRichByTag(tag(sdt))) return p.rows > 0 || (p.cells > 1 && p.tables == 0 && sdt.getSdtPr().getDataBinding() != null);
-		return p.controls || p.onlyAControl || p.rows > 0 || p.cells > 1 || (p.tables > 0 && (p.cells != 1 || p.others > 0));
+		return p.controls || p.onlyAControl || p.nestedTable || p.rows > 0 || p.cells > 1 || (p.tables > 0 && (p.cells != 1 || p.others > 0));
 	}
 
 	/** Whether a control holds other controls, those which only state OpenDoPE structure aside, or nothing but a control. */
@@ -136,6 +138,7 @@ public final class LinkedPlace {
 				count(((Tr) v).getContent(), true);
 			} else if (v instanceof Tc) {
 				cells++;
+				nestedTable |= holdsTable(((Tc) v).getContent());
 			} else if (v instanceof Tbl) {
 				tables++;
 				count(((Tbl) v).getContent(), true);
@@ -157,6 +160,18 @@ public final class LinkedPlace {
 				rows = most[0]; cells = most[1]; tables = most[2]; others = most[3];
 			}
 		}
+	}
+
+	private static boolean holdsTable(List<Object> content) {
+		for (Object o : content) {
+			Object v = XmlUtils.unwrap(o);
+			if (v instanceof Tbl) return true;
+			if (v instanceof SdtElement && ((SdtElement) v).getSdtContent() != null && holdsTable(((SdtElement) v).getSdtContent().getContent())) return true;
+			if (v instanceof AlternateContent) {
+				for (List<Object> branch : branches((AlternateContent) v)) if (holdsTable(branch)) return true;
+			}
+		}
+		return false;
 	}
 
 	private static List<List<Object>> branches(AlternateContent ac) {

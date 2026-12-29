@@ -2549,6 +2549,7 @@ final class InspectWalk {
 			Element tag = child(child(inner, W, "sdtPr"), W, "tag");
 			if (tag == null || !org.docx4j.model.datastorage.LinkedPlace.isStructure(w(tag, "val"))) return true;
 		}
+		for (Element tc : iter(child(sdt, W, "sdtContent"), W, "tc")) if (!iter(tc, W, "tbl").isEmpty()) return true;
 		int[] n = new int[4]; // cells, tables, rows outside a table, others
 		count(child(sdt, W, "sdtContent"), false, n);
 		boolean one = n[0] == 1 && n[1] <= 1 && n[2] == 0 && n[3] == 0;

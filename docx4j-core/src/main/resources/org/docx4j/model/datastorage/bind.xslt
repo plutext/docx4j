@@ -129,7 +129,7 @@
 		</xsl:when>
 
 		<!-- CR-106: a linked control round more than one value's place (a row, several cells, a table of more than one cell, a
-		     table and a paragraph, or other controls) is left as it is, since Word can't read one without repairing it whatever is
+		     table and a paragraph, a cell holding a table, or other controls; not looking inside a paragraph's text boxes) is left as it is, since Word can't read one without repairing it whatever is
 		     written there; the controls inside it are bound. As LinkedPlace has it. $parent is the control's nearest block, so 'tbl'
 		     is a control round rows. Not a repeating section, which wraps rows by design, nor an od:RptPosCon, whose w:dataBinding
 		     is a condition on the item's position; a control whose tag only states OpenDoPE structure doesn't count as one inside.
@@ -140,15 +140,17 @@
   						and not(w:sdtPr/w15:repeatingSection or w:sdtPr/w15:repeatingSectionItem)
   						and not(contains($tag, 'od:RptPosCon'))
   						and ($parent='tbl'
-  							or ((not($rich) or (w:sdtPr/w:dataBinding or w:sdtPr/w15:dataBinding) and not(w:sdtContent//w:tbl[count(ancestor::w:tc)=count(current()/ancestor::w:tc)]))
+  							or ((not($rich) or (w:sdtPr/w:dataBinding or w:sdtPr/w15:dataBinding) and not(w:sdtContent//w:tbl[count(ancestor::w:tc)=count(current()/ancestor::w:tc) and count(ancestor::w:p)=count(current()/ancestor::w:p)]))
   								and count(w:sdtContent//w:tc[count(ancestor::w:tc)=count(current()/ancestor::w:tc)
+  									and count(ancestor::w:p)=count(current()/ancestor::w:p)
   									and count(ancestor::mc:Fallback)=count(current()/ancestor::mc:Fallback)]) &gt; 1)
   							or (not($rich) and (
   								w:sdtContent//w:sdt[not(w:sdtPr/w:tag[contains(@w:val, 'od:condition') or contains(@w:val, 'od:repeat')
   									or contains(@w:val, 'od:rptd') or contains(@w:val, 'od:RptPosCon') or contains(@w:val, 'od:component')
   									or contains(@w:val, 'od:resultConditionFalse') or contains(@w:val, 'od:resultRepeatZero')])]
   								or (not($parent='p' or $parent='r') and w:sdtContent/w:sdt and not(w:sdtContent/*[self::w:p or self::w:tbl or self::w:tr or self::w:tc or self::w:altChunk or self::mc:AlternateContent]))
-  								or (w:sdtContent//w:tbl[count(ancestor::w:tc)=count(current()/ancestor::w:tc)]
+  								or w:sdtContent//w:tc//w:tbl[count(ancestor::w:p)=count(current()/ancestor::w:p)]
+  								or (w:sdtContent//w:tbl[count(ancestor::w:tc)=count(current()/ancestor::w:tc) and count(ancestor::w:p)=count(current()/ancestor::w:p)]
   									and (not(w:sdtContent//w:tc[count(ancestor::w:tc)=count(current()/ancestor::w:tc)])
   										or w:sdtContent//*[self::w:p or self::w:altChunk][count(ancestor::w:tc)=count(current()/ancestor::w:tc)])))))">
 			<xsl:variable name="dummy" select="java:org.docx4j.model.datastorage.BindingTraverserXSLT.leftAsItIs(

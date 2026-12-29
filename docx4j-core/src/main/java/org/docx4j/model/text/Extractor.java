@@ -775,7 +775,16 @@ final class Extractor {
 						// the value, in the table's one cell (REQ-509)
 						valueInFirstCell(around, bound, () -> blocks(sdt.getSdtContent().getContent(), address, story, sink, state));
 						continue;
-					}					else if (!repaired) bound = null; // the stored text; of a table and something else, Word's repair leaves a paragraph
+					} else if (!repaired) {
+						bound = null; // the stored text
+					} else if (around.last instanceof Tbl && around.cell != null) {
+						valueInFirstCell(around, bound, () -> table((Tbl) around.last, address + "/" + around.lastIndex, story, sink, state));
+						continue;
+					} else if (around.last instanceof P) {
+						record(sdt, address);
+						boundParagraph(java.util.Collections.singletonList(around.last), bound, address, false, story, sink, state);
+						continue;
+					}
 				}
 				if (bound != null) {
 					// bound at block level: its value as one paragraph (REQ-509)
@@ -1069,13 +1078,35 @@ final class Extractor {
 		/** Whether it holds other controls, but for those which only state OpenDoPE structure; whether it holds nothing but one. */
 		final boolean controls, onlyAControl;
 
+		/** Of a table and something else, the last block, which is what Word's repair keeps; else null. */
+		Object last;
+		int lastIndex;
+
 		BoundCells(SdtElement sdt) {
 			if (sdt.getSdtContent() != null) add(sdt.getSdtContent().getContent(), null, false);
+			if (tables > 0 && tables + others > 1) {
+				List<Object> content = sdt.getSdtContent().getContent();
+				for (int i = 0; i < content.size(); i++) {
+					Object v = unwrap(content.get(i));
+					if ((v instanceof Tbl || v instanceof P) && !removes(content.get(i))) {
+						last = v;
+						lastIndex = i;
+					}
+				}
+				if (last instanceof Tbl) {
+					int[] counted = { cells, tables, others };
+					cell = null;
+					add(((Tbl) last).getContent(), null, false);
+					cells = counted[0];
+					tables = counted[1];
+					others = counted[2];
+				}
+			}
 			table = tables > 0;
 			tableOnly = tables == 1 && others == 0 && cell != null;
 			controls = LinkedPlace.holdsControls(sdt);
 			onlyAControl = LinkedPlace.holdsOnlyAControl(sdt);
-			one = !controls && cells == 1 && others == 0 && cell != null && (tables == 1 || row == null);
+			one = !LinkedPlace.holdsMoreThanOneValue(sdt) && cells == 1 && others == 0 && cell != null && (tables == 1 || row == null);
 		}
 
 		private void add(List<Object> content, Tr in, boolean outOfView) {
