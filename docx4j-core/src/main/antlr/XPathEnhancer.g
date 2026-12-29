@@ -75,8 +75,21 @@ public XPathEnhancerParser(TokenStream input, final int index, final String pref
     this.prefixLength = prefix.length();
 }
      
+/* True if the path goes on after the repeat prefix with another step or a
+   predicate, or ends there: the name of the repeated element must end where
+   the prefix does. In a repeat over /order/item, /order/itemCount and
+   /order/item-total are other elements, and are left as they are (until
+   17.3.10 they became /order/item[2]Count and /order/item[2]-total).
+   NB: keep XPathEnhancerParser.java and XPathEnhancer.g in sync. */
+private boolean prefixEndsName(final String path) {
+  if (path.length() == prefixLength) return true;
+  final char next = path.charAt(prefixLength);
+  return next == '/' || next == '[' || Character.isWhitespace(next);
+}
+
 private boolean sharesPrefix(final String path) {
   return path != null && path.startsWith(prefix)
+      && prefixEndsName(path)
       && !positionFunctionPredicateFollows(path.substring(prefixLength));
 }
 

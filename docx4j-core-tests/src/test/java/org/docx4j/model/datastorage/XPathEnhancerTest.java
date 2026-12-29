@@ -55,6 +55,33 @@ public class XPathEnhancerTest {
 		assertChanged(SIMPLE, "/prefix[1]/further", "/prefix[12][1]/further");
 	}
 
+	/** An element whose name starts with the repeated element's name is another element; what is under the repeated one isn't. */
+	@Test
+	public void testNamesWhichStartAlike() {
+
+		XPathConfiguration item = new XPathConfiguration("/root[1]/item", 2);
+		for (String other : new String[] { "/root[1]/itemCount[1]", "/root[1]/items/item[1]", "/root[1]/item-total[1]", "/root[1]/item.x",
+				"/root[1]/item_y", "/root[1]/item2", "/root[1]/item\u00e9", "/root[1]/total[1]", "count(/root[1]/itemCount)" }) {
+			assertUnchanged(item, other);
+		}
+		assertChanged(item, "/root[1]/item", "/root[1]/item[2]");
+		assertChanged(item, "/root[1]/item/foo", "/root[1]/item[2]/foo");
+		assertChanged(item, "/root[1]/item[1]/foo", "/root[1]/item[2][1]/foo");
+		assertChanged(item, "/root[1]/item[1]/@id", "/root[1]/item[2][1]/@id");
+		assertChanged(item, "/root[1]/item[1]/foo[1]/bar[1]", "/root[1]/item[2][1]/foo[1]/bar[1]");
+		assertChanged(item, "/root[1]/item[1]/item-total[1]", "/root[1]/item[2][1]/item-total[1]");
+		assertChanged(item, "/root[1]/item [1]/foo", "/root[1]/item[2] [1]/foo");
+		assertChanged(item, "count(/root[1]/item[1]/sub)>0", "count(/root[1]/item[2][1]/sub)>0");
+		assertChanged(item, "/root[1]/item|/root[1]/itemCount", "/root[1]/item[2]|/root[1]/itemCount");
+		assertChanged(item, "string(/root[1]/item[1]/foo)='x' and /root[1]/itemCount[1]>1",
+				"string(/root[1]/item[2][1]/foo)='x' and /root[1]/itemCount[1]>1");
+
+		// a repeat in it: its own path is the one rewritten for the item
+		XPathConfiguration sub = new XPathConfiguration("/root[1]/item[2][1]/sub", 3);
+		assertChanged(sub, "/root[1]/item[2][1]/sub[1]/z[1]", "/root[1]/item[2][1]/sub[3][1]/z[1]");
+		assertUnchanged(sub, "/root[1]/item[2][1]/subtotal[1]");
+	}
+
 	@Test
 	public void testComplicated() {
 
