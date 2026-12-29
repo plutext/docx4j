@@ -95,7 +95,11 @@ public class BindingTraverserNonXSLT extends BindingTraverserCommonImpl {
 
 		BindingTraversor bt = new BindingTraversor();
 		// CR-021: ALL - binding results must land in every branch
-		new TraversalUtil(clone, bt, McMode.ALL);
+		try {
+			new TraversalUtil(clone, bt, McMode.ALL);
+		} catch (UnbindableControlException e) {
+			throw new Docx4JException(e.getMessage(), e);
+		}
 
 		return clone;
 	}
@@ -122,7 +126,11 @@ public class BindingTraverserNonXSLT extends BindingTraverserCommonImpl {
 
 		BindingTraversor bt = new BindingTraversor();
 		// CR-021: ALL - binding results must land in every branch
-		new TraversalUtil(jaxbObject, bt, McMode.ALL);
+		try {
+			new TraversalUtil(jaxbObject, bt, McMode.ALL);
+		} catch (UnbindableControlException e) {
+			throw new Docx4JException(e.getMessage(), e);
+		}
 
 	}
 

@@ -28,6 +28,9 @@ public class BindingTraverserState {
 	
 	LinkedList<Tc> tcStack = new LinkedList<Tc>();
 	LinkedList<Tbl> tblStack = new LinkedList<Tbl>();
+
+	/** The first control bind.xslt found which can't be bound as it is; binding fails once the transform ends. */
+	BindingTraverserCommonImpl.UnbindableControlException unbindable;
 	
 	public static void enteredTc(BindingTraverserState btState, NodeIterator nodeIterator) {
 		Node n = nodeIterator.nextNode(); //It is never null

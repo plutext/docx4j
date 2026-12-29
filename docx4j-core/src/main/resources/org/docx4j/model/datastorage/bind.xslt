@@ -369,6 +369,71 @@
 			</xsl:copy>
 		</xsl:when>
   	
+		<!-- A control round a row which its tag binds to XHTML or to a Word document: neither can take a row's place, so
+		     binding fails, naming the control (since 17.3.10; it failed before, or lost the row, without saying why). -->
+  		<xsl:when test="$parent='tbl' and w:sdtContent//w:tr
+  						and (contains($tag, 'od:ContentType=application/xhtml+xml') or contains($tag, 'od:progid=Word.Document'))">
+			<xsl:copy>
+				<xsl:copy-of select="w:sdtPr"/>
+				<xsl:value-of select="java:org.docx4j.model.datastorage.BindingTraverserXSLT.refuseRow(
+						$bindingTraverserState, string(w:sdtPr/w:alias/@w:val), $tag)"/>
+				<xsl:copy-of select="w:sdtContent"/>
+			</xsl:copy>
+  		</xsl:when>
+
+		<!-- XHTML round a cell: what is converted goes inside the cell there is, which keeps its w:tcPr and, as Word
+		     requires, ends with a paragraph (since 17.3.10; it took the cell's place, so binding failed). -->
+  		<xsl:when test="contains($tag, 'od:ContentType=application/xhtml+xml') and w:sdtContent/w:tc">
+			<xsl:variable name="converted">
+				<xsl:choose>
+					<xsl:when test="java:org.docx4j.model.datastorage.BindingTraverserXSLT.importXHTMLMissing()">
+						<xsl:copy-of select="java:org.docx4j.model.datastorage.BindingTraverserXSLT.convertXHTMLtoAltChunk(
+										$bindingTraverserState,
+										$wmlPackage,
+										$sourcePart,
+										$customXmlDataStorageParts,
+										$xPathsMap,
+										w:sdtPr,
+										'tc',
+										'p',
+										$sequenceCounters,
+										$bookmarkIdCounter )"/>
+					</xsl:when>
+					<xsl:otherwise>
+						<xsl:copy-of select="java:org.docx4j.model.datastorage.BindingTraverserXSLT.convertXHTML(
+										$bindingTraverserState,
+										$wmlPackage,
+										$sourcePart,
+										$customXmlDataStorageParts,
+										$xPathsMap,
+										w:sdtPr,
+										'tc',
+										'p',
+										$sequenceCounters,
+										$bookmarkIdCounter )"/>
+					</xsl:otherwise>
+				</xsl:choose>
+			</xsl:variable>
+			<xsl:copy>
+				<xsl:copy-of select="w:sdtPr"/>
+				<xsl:copy-of select="w:sdtEndPr"/>
+				<w:sdtContent>
+					<xsl:choose>
+						<xsl:when test="xalan:nodeset($converted)/*">
+							<w:tc>
+								<xsl:copy-of select="w:sdtContent/w:tc[1]/w:tcPr"/>
+								<xsl:copy-of select="$converted"/>
+								<xsl:if test="xalan:nodeset($converted)/*[last()][self::w:tbl]"><w:p/></xsl:if>
+							</w:tc>
+							<xsl:apply-templates select="w:sdtContent/w:tc[position() &gt; 1]"/>
+						</xsl:when>
+						<!-- nothing to put there (its XPath isn't known, say): as it was -->
+						<xsl:otherwise><xsl:copy-of select="w:sdtContent/node()"/></xsl:otherwise>
+					</xsl:choose>
+				</w:sdtContent>
+			</xsl:copy>
+  		</xsl:when>
+
   		<xsl:when test="contains( string(w:sdtPr/w:tag/@w:val), 'od:ContentType=application/xhtml+xml' )">
   			<!--  Convert XHTML.
   			

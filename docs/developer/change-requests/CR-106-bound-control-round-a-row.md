@@ -50,3 +50,26 @@ control in each cell.
 
 `BoundRowTest`, over eleven of the round's files (`OpenDoPE/bound-rows/`), with each binder; `BoundControlShapesTest`'s row case
 now expects the row unchanged. No OpenDoPE template in core-tests has a bound row.
+
+## 5. A control bound by its tag to XHTML or to a Word document (30 December 2026)
+
+Such a control has no `w:dataBinding`, so section 3 doesn't cover it. docx4j-core-ts found, by reading, that XHTML round a cell
+or a row could be written with no `w:tc` or `w:tr`. Run over each shape, with ImportXHTML and without, `Docx4J.bind` threw, for
+the whole document ("Problems ensuring integrity", "Problems applying bindings"), as 17.3.9 and 17.0.4 do:
+
+| Control round | Default binder | bind.xslt | StAX |
+|---|---|---|---|
+| a cell, XHTML | bound | threw | bound |
+| a cell, XHTML empty, or not converted | threw | bound, the `w:tcPr` lost | an empty cell, no placeholder |
+| a row, XHTML or a Word document | threw | threw | the row lost |
+
+Now (Jason, 30 December 2026: "yes, make the smaller change"):
+
+- **A cell** is bound by each binder: what is converted goes inside the cell there is, which keeps its `w:tcPr`, and is given a
+  last paragraph where it would end with a table (`docs/developer/word-table-rules.md`). Of several cells the first is bound, and
+  the others are kept. Whether the value is empty depends on the data, so a template's author may never see it fail.
+- **A row** fails with each binder, whatever the data, as a `Docx4JException` which names the control and says what to do. The
+  template is wrong, and the OpenDoPE specification (REQ-057) puts such a control at block level or inside a cell.
+
+Tests: `TagBoundCellAndRowTest` (the altChunk route). The ImportXHTML route gives the same shapes, checked with ImportXHTML
+17.3.10-SNAPSHOT outside the build. Not opened in Word yet: a cell whose only block is a `w:altChunk` is written as before.

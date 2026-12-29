@@ -277,6 +277,9 @@ public class BindingTraverserXSLT extends BindingTraverserCommonImpl {
 				StoreItemResolver.clearStrictFailure();
 				throw strictFailure;
 			}
+			if (bindingTraverserState.unbindable != null) {
+				throw new Docx4JException(bindingTraverserState.unbindable.getMessage(), bindingTraverserState.unbindable);
+			}
 			
 			if (result instanceof DOMResult) {
 	//			if (log.isDebugEnabled()) {
@@ -2387,9 +2390,20 @@ public class BindingTraverserXSLT extends BindingTraverserCommonImpl {
 	 * @since 17.3.10
 	 */
 	public static String leftAsItIs(String alias, String tag, String xpath) {
-		String name = alias != null && !alias.isEmpty() ? alias : tag != null && !tag.isEmpty() ? tag : "with no title or tag";
-		log.warn("Content control " + name + ", bound to " + xpath + ", is round a table row or several cells: not bound, and left as it is."
+		log.warn("Content control " + nameOf(alias, tag) + ", bound to " + xpath + ", is round a table row or several cells: not bound, and left as it is."
 				+ " Word can't read a document with such a control without repairing it; put a control in each cell instead.");
+		return "";
+	}
+
+	/**
+	 * Records that a control round a table row is bound by its tag to XHTML or to a Word document, which can't take a
+	 * row's place; binding fails once the transform ends, since Xalan would log an exception thrown here, and go on.
+	 *
+	 * @return an empty string, for bind.xslt
+	 * @since 17.3.10
+	 */
+	public static String refuseRow(BindingTraverserState state, String alias, String tag) {
+		if (state.unbindable == null) state.unbindable = new UnbindableControlException(alias, tag);
 		return "";
 	}
 

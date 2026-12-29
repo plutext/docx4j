@@ -18,6 +18,7 @@ import org.docx4j.jaxb.McSelection;
 import org.docx4j.XmlUtils;
 import org.docx4j.jaxb.Context;
 import org.docx4j.model.sdt.QueryString;
+import org.docx4j.model.table.TableRules;
 import org.docx4j.openpackaging.exceptions.Docx4JException;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.openpackaging.parts.JaxbXmlPart;
@@ -489,6 +490,7 @@ public abstract class BindingTraverserCommonImpl implements BindingTraverserInte
 			JaxbXmlPart sourcePart,
 			Map<String, org.opendope.xpaths.Xpaths.Xpath> xpathsMap) {
 
+		refuseRow(sdt);
 		try {
 			org.w3c.dom.Document sdtPrDoc = XmlUtils.marshaltoW3CDomDocument(sdt.getSdtPr());
 			String[] hints = shapeHints(sdt);
@@ -531,6 +533,7 @@ public abstract class BindingTraverserCommonImpl implements BindingTraverserInte
 			Map<String, org.opendope.xpaths.Xpaths.Xpath> xpathsMap) {
 
 		if (sdt.getSdtPr().getTag()==null) return;
+		refuseRow(sdt);
 		String[] hints = shapeHints(sdt);
 
 		DocumentFragment frag = BindingTraverserXSLT.convertFlatOPC(
@@ -548,7 +551,8 @@ public abstract class BindingTraverserCommonImpl implements BindingTraverserInte
 	/**
 	 * Place imported content (which unlike a text bind may be block level -
 	 * w:p, w:tbl, w:altChunk) into the sdt: block content replaces the
-	 * sdtContent (within the tc, where the template content is a table cell);
+	 * sdtContent (within the tc, where the template content is a table cell, which is
+	 * then given a last paragraph where it would end with a table: Word can't read it without);
 	 * run-level content is shaped as for a text bind.
 	 */
 	private void applyImportedContent(SdtElement sdt, List<Object> contents) {
@@ -573,6 +577,7 @@ public abstract class BindingTraverserCommonImpl implements BindingTraverserInte
 			Tc tc = (Tc)first;
 			tc.getContent().clear();
 			tc.getContent().addAll(contents);
+			if (XmlUtils.unwrap(contents.get(contents.size()-1)) instanceof Tbl) TableRules.endWithParagraph(tc);
 		} else {
 			sdtContent.clear();
 			sdtContent.addAll(contents);
@@ -580,9 +585,41 @@ public abstract class BindingTraverserCommonImpl implements BindingTraverserInte
 	}
 
 	/**
-	 * Approximate the $parent/$child strings bind.xslt computes from the sdt's
-	 * ancestors/descendants, from the template content's shape.
+	 * Refuses a control round a table row which its tag binds to XHTML or to a Word document: neither can take a row's
+	 * place, so the template is wrong whatever the data.
+	 * @throws UnbindableControlException which traverseToBind makes a Docx4JException
 	 */
+	private static void refuseRow(SdtElement sdt) {
+		if (rowsAndCells(sdt.getSdtContent().getContent())[0] == 0) return;
+		SdtPr sdtPr = sdt.getSdtPr();
+		throw new UnbindableControlException(aliasOf(sdtPr), sdtPr.getTag() == null ? null : sdtPr.getTag().getVal());
+	}
+
+	/** A control in the template which can't be bound as it is; unchecked, to pass through a traversal. */
+	static class UnbindableControlException extends RuntimeException {
+		private static final long serialVersionUID = 1L;
+
+		UnbindableControlException(String alias, String tag) {
+			super("The content control " + (alias != null && !alias.isEmpty() ? "titled \"" + alias : "tagged \"" + tag)
+					+ "\" is around a table row, but it is bound to XHTML or a Word document, which can't replace a row."
+					+ " In the template, put the control inside a cell instead.");
+		}
+	}
+
+	/** What to call a control in a message: its title, else its tag. */
+	static String nameOf(String alias, String tag) {
+		return alias != null && !alias.isEmpty() ? alias : tag != null && !tag.isEmpty() ? tag : "with no title or tag";
+	}
+
+	private static String aliasOf(SdtPr sdtPr) {
+		for (Object o : sdtPr.getRPrOrAliasOrLock()) {
+			if (o instanceof JAXBElement && ((JAXBElement<?>) o).getValue() instanceof SdtPr.Alias) {
+				return ((SdtPr.Alias) ((JAXBElement<?>) o).getValue()).getVal();
+			}
+		}
+		return null;
+	}
+
 	/**
 	 * The first object of a content list, looking through an {@code mc:AlternateContent} into the
 	 * branch docx4j draws (CR-051 section 10.3, item 6): a control whose content starts with such an
@@ -596,11 +633,16 @@ public abstract class BindingTraverserCommonImpl implements BindingTraverserInte
 		return first;
 	}
 
+	/**
+	 * Approximate the $parent/$child strings bind.xslt computes from the sdt's
+	 * ancestors/descendants, from the template content's shape. For a control round a cell the
+	 * parent is given as the cell, since what is generated goes inside the one there is.
+	 */
 	private static String[] shapeHints(SdtElement sdt) {
 		List<Object> content = sdt.getSdtContent().getContent();
 		Object first = firstOf(content);
 		if (first instanceof P) return new String[]{"body", "p"};
-		if (first instanceof Tc) return new String[]{"tr", "tc"};
+		if (first instanceof Tc) return new String[]{"tc", "p"};
 		if (first instanceof Tr) return new String[]{"tbl", "tr"};
 		if (first instanceof Tbl) return new String[]{"body", "tbl"};
 		return new String[]{"p", "r"};
@@ -733,11 +775,7 @@ public abstract class BindingTraverserCommonImpl implements BindingTraverserInte
 	/** Says which control was left as it is ({@link #isBoundRowOrCells}). */
 	static void warnLeftAsItIs(SdtElement sdt) {
 		SdtPr sdtPr = sdt.getSdtPr();
-		Object alias = null;
-		for (Object o : sdtPr.getRPrOrAliasOrLock()) {
-			if (o instanceof JAXBElement && "alias".equals(((JAXBElement<?>) o).getName().getLocalPart())) alias = ((JAXBElement<?>) o).getValue();
-		}
-		BindingTraverserXSLT.leftAsItIs(alias instanceof SdtPr.Alias ? ((SdtPr.Alias) alias).getVal() : null,
+		BindingTraverserXSLT.leftAsItIs(aliasOf(sdtPr),
 				sdtPr.getTag() == null ? null : sdtPr.getTag().getVal(), sdtPr.getDataBinding().getXpath());
 	}
 
