@@ -51,6 +51,9 @@ Changes in Version 17.3.10
 - With the XSLT binder (`BindingTraverserXSLT`), a bound text control holding a table, a row or a cell keeps its first cell's `w:tcPr`, which it lost; and the value takes the first paragraph's (row's, table's) properties, where bind.xslt wrote all of them and the last won.
 - The default binder (`BindingTraverserNonXSLT`), and `BindingTraverserStAX`, write a bound text, date or checkbox control's value as bind.xslt does: one paragraph (cell, row, table). They kept the control's later paragraphs after the value, and Word won't open a document whose bound block control holds more than one.
 
+### Comments
+- New `CommentRemover.removeAll(pkg)` (`org.docx4j.model.revisions`) removes all of a document's comments: the markers in the text, the comments parts, and the tasks assigned in them, in the glossary document too. The `CommentsDeleter` sample now calls it; it had removed the markers only, so every comment's text and author stayed in the file (CR-104).
+
 ### Reading documents
 - An equation's run holding a deletion inside an insertion (Word's `<m:r><w:ins><w:del>`, inserted math another author deleted) keeps the deletion and its text: loading lost both. Accept All and Reject All remove it, each of the two changes resolves on its own, and no view of the text has it.
 - An equation structure one author inserted and another deleted (its `m:ctrlPr`'s `w:ins` holding a `w:del`, which Word writes) keeps the deletion: loading lost it, and the structure read as inserted. It is drawn deleted, in the deleter's colour, Accept All and Reject All remove it, each change resolves on its own, and no view of the text has it. `CT_RPrChange` takes the optional `w:del`.

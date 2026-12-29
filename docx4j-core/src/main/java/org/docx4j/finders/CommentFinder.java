@@ -14,6 +14,12 @@ import org.jvnet.jaxb.lang.Child;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+/**
+ * Finds the comment markers ({@code w:commentRangeStart}, {@code w:commentRangeEnd}, {@code w:commentReference}) in
+ * content.  Taking these out doesn't remove a comment: its text and author are in the comments part, and stay in
+ * the file.  To remove all of a document's comments, see
+ * {@link org.docx4j.model.revisions.CommentRemover#removeAll}.
+ */
 public  class CommentFinder extends CallbackImpl {
 	
 	protected static Logger log = LoggerFactory.getLogger(CommentFinder.class);	

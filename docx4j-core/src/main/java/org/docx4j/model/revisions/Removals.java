@@ -38,6 +38,7 @@ import org.docx4j.openpackaging.parts.WordprocessingML.CommentsExtendedPart;
 import org.docx4j.openpackaging.parts.WordprocessingML.CommentsExtensiblePart;
 import org.docx4j.openpackaging.parts.WordprocessingML.CommentsIdsPart;
 import org.docx4j.openpackaging.parts.WordprocessingML.CommentsPart;
+import org.docx4j.openpackaging.parts.WordprocessingML.DocumentPart;
 import org.docx4j.openpackaging.parts.WordprocessingML.EndnotesPart;
 import org.docx4j.openpackaging.parts.WordprocessingML.FootnotesPart;
 import org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart;
@@ -251,7 +252,8 @@ final class Removals {
 		}
 	}
 
-	private void dropPart(MainDocumentPart main, Part part, String type) {
+	/** Takes the part away from the main or glossary document that relates to it, and from the package where nothing else does. */
+	void dropPart(DocumentPart<?> main, Part part, String type) {
 		if (part == null) return;
 		RelationshipsPart rels = main.getRelationshipsPart(false);
 		Relationship rel = rels == null ? null : rels.getRel(part.getPartName());

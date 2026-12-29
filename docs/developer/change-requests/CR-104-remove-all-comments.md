@@ -1,7 +1,8 @@
 # CR-104: a public call that removes all comments from a docx, and the CommentsDeleter sample fixed
 
 Status: ACCEPTED 2026-12-29, for 17.3.10. D1 to D6 decided as recommended (Jason: "yes to all", which is also the go to
-build and to run phase 2's Word round); D7 decided the same day (§4). Phase 1 is next.
+build and to run phase 2's Word round); D7 decided the same day (§4). D3 changed the same day, from what Word does.
+Phases 1 and 2 are done; phase 3's Getting Started section awaits Jason's review.
 
 Asked by Jason through the portfolio session, 29 December 2026: "ask docx4j-ce to write a short CR for it, including
 fixing the sample".
@@ -60,8 +61,21 @@ It isn't an anonymiser: names in tracked changes and document properties stay. T
 - **Phase 1:** the method, tests and the sample. Tests: replies; a comment inside a tracked insertion, a text box, a
   footnote and a table; orphans both ways; no comments at all; both load modes; and that no comment's text or author
   is anywhere in the saved package. Suites: core-tests. No fidelity gate, as nothing in layout changes.
+  - Done 2026-12-29. It is one sweep of every text part, then the comment, tasks and people parts dropped whole, rather
+    than §2's walk by comment: orphans and leftover parts need no case of their own. Every part is read before anything
+    changes, so one that can't be read stops it with nothing removed.
+  - `CommentRemoverTest` (11) on eight built documents, both load modes; core-tests 3,721, 0 failed. 55 real documents,
+    427 comments: no comment text or marker left, the body's text unchanged.
 - **Phase 2:** a Word round, on Jason's word: Word opens the results silently; and Word's own "Delete All Comments" on the
   same documents, to compare what each leaves (D3, D4).
+  - Round `cr104-w1`, 2026-12-29: Word opens docx4j's result for each of seven documents silently, with the text as in
+    the source. (The source with orphans is itself repaired by Word; the result isn't.)
+  - Seen in Word's saves of the sources: it drops a comment in a text box or a footnote without a word, and an insertion
+    holding no text (which is D6). It keeps the tasks part.
+  - Round `cr104-w2`, the same day: Word's own `DeleteAllComments` on five of the sources, against a plain save of each.
+    It takes away the comments, extended, ids and extensible parts, the tasks part (D4), and the people part where no
+    tracked change is left. Where one is, it keeps the part and takes out who only commented (D3). D5 has no comparison:
+    Word drops the built glossary on any save. Nor has D6: Word drops an insertion holding no text on any save.
 - **Phase 3:** Getting Started, CHANGELOG, and the hand-offs (§5).
 
 About one session's work, and small beside CR-088.
@@ -75,6 +89,8 @@ About one session's work, and small beside CR-088.
   CR is about: a caller believing comments are gone. Recommendation: yes.
 - **D3. `people.xml`.** Kept while a tracked change is left, as now, though it can then name someone who only commented.
   Recommendation: keep it whole, say so in the javadoc, and check against Word in phase 2.
+  - Changed 2026-12-29, after the check (Jason: "CR-104 yes and yes"): it keeps only those the remaining tracked changes
+    name, in any story, and goes where there are none, as Word's own Delete All Comments leaves it.
 - **D4. The tasks part.** Dropped with the comments, as its tasks refer to them. Recommendation: yes, if phase 2 shows Word
   does the same; until then, drop it, because it names people.
 - **D5. The glossary document's comments.** Removed too: "all" should mean the file. Recommendation: yes.

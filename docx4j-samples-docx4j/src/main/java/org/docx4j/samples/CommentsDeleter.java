@@ -1,49 +1,48 @@
+/*
+ *  Copyright 2026, Plutext Pty Ltd.
+ *
+ *  This file is part of docx4j.
+
+    docx4j is licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+ */
 package org.docx4j.samples;
-import java.util.List;
 
-import org.docx4j.TraversalUtil;
-import org.docx4j.XmlUtils;
-import org.docx4j.finders.CommentFinder;
+import java.io.File;
+
+import org.docx4j.model.revisions.CommentRemover;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
-import org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart;
-import org.docx4j.wml.Body;
-import org.docx4j.wml.ContentAccessor;
-import org.jvnet.jaxb.lang.Child;
 
-
+/**
+ * Removes all the comments from a docx, and saves the result as another file.
+ *
+ * Until 17.3.10 this sample took only the comment markers out of the document's body, which left every
+ * comment's text and author in the file.
+ *
+ * It is not an anonymiser: the authors of tracked changes, and the document's properties, stay.
+ */
 public class CommentsDeleter {
 
 	public static void main(String[] args) throws Exception {
-	
-		WordprocessingMLPackage wordMLPackage = WordprocessingMLPackage
-				.load(new java.io.File(System.getProperty("user.dir") + "/CommentsDeleter.docx"));
-		MainDocumentPart documentPart = wordMLPackage.getMainDocumentPart();
 
-		org.docx4j.wml.Document wmlDocumentEl = (org.docx4j.wml.Document) documentPart
-				.getJaxbElement();
-		Body body = wmlDocumentEl.getBody();
-	
-		CommentFinder cf = new CommentFinder();
-	    new TraversalUtil(body, cf);
-	
-	    for (Child commentElement : cf.getCommentElements()) {
-	        System.out.println(commentElement.getClass().getName());
-	        Object parent = commentElement.getParent();
-        	List<Object> theList = ((ContentAccessor)parent).getContent();
-        	boolean removeResult = remove(theList, commentElement );
-	        System.out.println(removeResult);
-	    }	
-	}
+		File in = new File(args.length > 0 ? args[0] : System.getProperty("user.dir") + "/CommentsDeleter.docx");
+		File out = new File(args.length > 1 ? args[1] : System.getProperty("user.dir") + "/OUT_CommentsDeleter.docx");
 
-	private static boolean remove(List<Object> theList, Object bm) 	{
-		// Can't just remove the object from the parent,
-		// since in the parent, it may be wrapped in a JAXBElement
-		for (Object ox : theList) {
-			if (XmlUtils.unwrap(ox).equals(bm)) {
-				return theList.remove(ox);
-			}
-		}
-		return false;
+		WordprocessingMLPackage wordMLPackage = WordprocessingMLPackage.load(in);
+
+		int removed = CommentRemover.removeAll(wordMLPackage);
+
+		wordMLPackage.save(out);
+		System.out.println("Removed " + removed + " comment(s); saved " + out);
 	}
-	
 }
