@@ -9,7 +9,7 @@ b450), and every PDF without a drawn adjustment unchanged but for date fields (`
 findings: `biLevel`'s threshold is rounded (refined, built); `clrChange` has a tolerance in Word, about a level on a PNG
 and at least 16 on a JPEG, measured and built in phase 1b (DONE 2026-11-12: the largest channel within 16 levels on
 a JPEG, 1 on a PNG, 0 on a GIF or with `useA="0"`; 13145 and 4102 now as Word's). Phases 2 (the a14 test), 3 (VML)
-and 4 (HTML) DONE 2026-11-12 (§6); phase 5 to come.
+and 4 (HTML) DONE 2026-11-12 (§6); phase 5 DONE 2026-12-29. All phases DONE.
 Proposed 2026-11-10, on Jason's request ("CR-081 D7 make a CR for this"): CR-081's D7 leaves `a:blip`'s colour effects
 out of CR-081, which is about `a:effectLst`. Needs nothing from CR-080 to CR-083. Read against docx4j 67b54b7fd, Apache
 POI trunk ae62bb5116, and the specifications in §12.
@@ -288,7 +288,8 @@ Phase 0 adds the load survey's counts (3.72M documents), through the portfolio.
 - **Phase 5, CHANGELOG, Getting Started, the register.**
   - CHANGELOG and register DONE 2026-11-12 (Jason: "do the CHANGELOG and register now"): a line each under PDF and
     HTML output; the register's cause `picture-colour-adjustments-not-drawn` fixed, with what's open.
-  - Getting Started waits: its .docx (the source the other formats are built from) has Jason's uncommitted edits.
+  - Getting Started DONE 2026-12-29 (Jason: "good as proposed"): a correction, a paragraph on picture colours, and a
+    line for HTML.
 
 ## 7. Risks
 

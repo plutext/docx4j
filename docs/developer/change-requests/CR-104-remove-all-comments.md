@@ -2,7 +2,7 @@
 
 Status: ACCEPTED 2026-12-29, for 17.3.10. D1 to D6 decided as recommended (Jason: "yes to all", which is also the go to
 build and to run phase 2's Word round); D7 decided the same day (§4). D3 changed the same day, from what Word does.
-Phases 1 and 2 are done; phase 3's Getting Started section awaits Jason's review.
+DONE the same day, all three phases: the Getting Started section's wording is Jason's ("good as proposed").
 
 Asked by Jason through the portfolio session, 29 December 2026: "ask docx4j-ce to write a short CR for it, including
 fixing the sample".
