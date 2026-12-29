@@ -1,9 +1,10 @@
 # CR-088: ISO's password attributes, `w:cnfStyle`'s twelve and a custom numbering format, kept through a read and a save
 
-Status: IN PROGRESS. D1 to D9 decided as recommended (Jason, 2026-12-29: "yes, D1 to D9 as recommended"); D10 is not needed, as
-phase 2 covers it. Phase 0 is measured (`CR-088-notes/phase0-findings.md`) but for what became of p01's and p02's
-protection. Phases 1 to 3 (parts 1 to 3) are done; phase 4, the hand-offs, is
-under way. Proposed 2026-11-18. Drafted on Jason's word, relayed by the docx4j-generated-objects-ts session ("docx4j, on
+Status: DONE 2026-12-29, for 17.3.10: 6ba991b67 (part 1), 56c8370a4 (part 2), 6ccfaaa53 (part 3), and 936cc3ccb for the
+built-in `japaneseCounting`. D1 to D9 decided as recommended (Jason, 2026-12-29: "yes, D1 to D9 as recommended"), D7 widened
+the same day; D10 was not needed. Handed on: objects-ts 0.11.0 has the schema. One question is left open, and holds up
+nothing: why Word's saves of p01 and p02 have their protection off and no password (`CR-088-notes/phase0-findings.md`, §1).
+Proposed 2026-11-18. Drafted on Jason's word, relayed by the docx4j-generated-objects-ts session ("docx4j, on
 D4: have it draft it"), from that package's CR-019 §7 (D4) at 3e3fb3f and the portfolio's count of 12 November 2026.
 docx4j's side was measured here first (§1). Its decisions are in §6. `adding-a-schema.md` asks for a
 CR, reviewed and committed, before a schema changes; §4 names the departures from its recipe.
