@@ -2506,6 +2506,8 @@ final class InspectWalk {
 		part = main;
 		for (Element sdt : iter(doc, W, "sdt")) {
 			Element db = child(child(sdt, W, "sdtPr"), W, "dataBinding");
+			boolean w15 = db == null;
+			if (w15) db = child(child(sdt, W, "sdtPr"), W15, "dataBinding");
 			if (db == null) continue;
 			String store = stores.get(w(db, "storeItemID"));
 			if (store == null || pkg.xml(store) == null) continue;
@@ -2513,16 +2515,23 @@ final class InspectWalk {
 			if (value == null) continue;
 			// what the control shows for the value, as the text model reads it: a date formatted, a list's item by its text
 			Object control = pkg.jaxb(sdt);
+			boolean untyped = false, holdsElements = false;
 			if (control instanceof org.docx4j.wml.SdtElement && pkg.pkg instanceof WordprocessingMLPackage) {
 				org.docx4j.wml.SdtPr pr = ((org.docx4j.wml.SdtElement) control).getSdtPr();
 				if (!BoundValues.showsText(pr)) continue;
+				untyped = org.docx4j.model.datastorage.LinkedDocument.mayBe(pr);
+				holdsElements = new BoundValues((WordprocessingMLPackage) pkg.pkg).hasElements(pr.getDataBinding(), pr.getDataBinding().getXpath());
 				String shown = BoundValues.shown(pr, value, (WordprocessingMLPackage) pkg.pkg, new TextOptions().getDefaultLanguage());
 				if (shown == null) continue;
 				value = shown;
 				if (value.isEmpty() && isOn(child(child(sdt, W, "sdtPr"), W, "showingPlcHdr"))) continue; // its placeholder is what is shown
 			}
 			// round more than one value's place, the stored text is what is read, but for Word's repair (REQ-509)
-			if (onlyAControl(sdt) || (roundMoreThanOneValue(sdt) && !LinkedPlaceRepair.isAskedFor(pkg.pkg))) continue;
+			boolean onlyAControl = onlyAControl(sdt);
+			if (onlyAControl || roundMoreThanOneValue(sdt)) {
+				// which leaves the content where the control holds only another (but for an untyped w15:dataBinding), or the link is to an element holding others
+				if (!LinkedPlaceRepair.isAskedFor(pkg.pkg) || (onlyAControl && !(w15 && untyped)) || holdsElements) continue;
+			}
 			// line ends and tabs aside: the surface's are elements, which text() doesn't give
 			String surface = text(child(sdt, W, "sdtContent"));
 			if (!surface.replaceAll("[\r\n\t]", "").equals(value.replaceAll("[\r\n\t]", ""))) stale.add(sdt);

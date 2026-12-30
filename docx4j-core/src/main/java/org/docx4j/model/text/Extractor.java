@@ -769,8 +769,8 @@ final class Extractor {
 				BoundCells around = bound == null ? null : new BoundCells(sdt);
 				if (around != null && (around.table || around.controls)) {
 					boolean repaired = !around.one && repairLeavesValue(sdt, bound);
-					if (around.onlyAControl) {
-						bound = null; // its own text; it is what Word's repair leaves too
+					if (around.onlyAControl && !org.docx4j.model.datastorage.LinkedDocument.mayBe(sdt.getSdtPr())) {
+						bound = null; // its own text; it is what Word's repair leaves too, but for one linked by w15:dataBinding with no type (round cr049-e)
 					} else if (around.one || (repaired && around.tableOnly)) {
 						// the value, in the table's one cell (REQ-509)
 						valueInFirstCell(around, bound, () -> blocks(sdt.getSdtContent().getContent(), address, story, sink, state));

@@ -162,11 +162,6 @@ final class BoundValues {
 		return ListControls.displayTextFor(pr, value);
 	}
 
-	/** Whether Word would put a value in place of what the control holds: a {@code w:dataBinding}, or a {@code w15:dataBinding} on a control with a value's type. */
-	static boolean isValueLink(SdtPr pr) {
-		return pr.getDataBinding() != null && !LinkedDocument.mayBe(pr);
-	}
-
 	/** The character a check box declares for a state ({@code w14:val}, in hex), else Word's usual one. */
 	private static String character(CTSdtCheckboxSymbol state, String usual) {
 		if (state == null || state.getVal() == null) return usual;

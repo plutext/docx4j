@@ -181,7 +181,7 @@ save writes, so that Word opens the file without asking.
 | The mode, given when opening the file | What a save does to such a control |
 |---|---|
 | `word` | Word's repair, the value written: `LinkedPlaceRepair`, then the default binder on the controls it left |
-| `all` | the `w:dataBinding`, or the `w15:dataBinding` on a control of a value's type, is taken off, and the type with it; the content and the tag stay |
+| `all` | the `w:dataBinding`, or the `w15:dataBinding` unless its node holds a whole document, is taken off, and the type with it; the content and the tag stay |
 
 - **Only the caller's choice counts:** `OpcPackage.isRepairModeChosen()`, set by the load where `LoadOptions` or `Load3.setRepairMode` gave a mode. Not the
   property, nor a later `setRepairMode`, which is for the save gate. `clone()` and `Docx4J.bind`'s reload carry it. A Flat OPC load, which ignored the mode, takes it now.
@@ -194,4 +194,10 @@ save writes, so that Word opens the file without asking.
 Over the rounds' 104 files, in each mode, the text read before the save is the text of the saved file in 311 of 312 cases; the other is an empty value, for
 which the placeholder is written. Tests: `LinkedPlaceSaveTest`.
 
-Word 365 opened docx4j's own saved files silently, all 67 (32 saved at `word`, 35 at `all`), each run twice, with no text lost (round `cr106-w2`, 30 December 2026).
+**Linked by `w15:dataBinding`, with no type, to plain text** (docx4j-python's round `cr049-e`): Word opens it without asking, and deletes all but the value; for a row, cells or a
+table it also draws the next paragraph or cell into the control. So `all` takes that link off too, which c2b7d3d72 didn't (Jason: "do the 2 fixes"). It stays where the
+node holds a document, or where there is none. Round nothing but another control, Word leaves the outer value, where with a `w:dataBinding` it leaves the inner one's: read,
+bound and saved so at `word`. Not measured, and treated alike: an explicit `w:richText`, for the first; a `w:text`, for the second, as with a `w:dataBinding`.
+
+Word 365 opened docx4j's own saved files silently, all 67 (32 saved at `word`, 35 at `all`), each run twice, with no text lost (round `cr106-w2`, 30 December 2026). The five shapes linked by `w15:dataBinding` with no type,
+saved in both modes, opened silently too, their text kept and nothing drawn into the control (round `cr106-w3`, the same day).

@@ -2394,7 +2394,7 @@ public class BindingTraverserXSLT extends BindingTraverserCommonImpl {
 		} else {
 			log.warn("Content control " + name + ", bound to " + (xpath == null || xpath.isEmpty() ? "what its tag names" : xpath)
 					+ ", is round a table row, several cells, a larger table or other controls: not bound, and left as it is; any bound controls inside it are bound."
-					+ (xpath == null || xpath.isEmpty() ? "" : " Word can't read a document with such a control without repairing it, which deletes text.")
+					+ (xpath == null || xpath.isEmpty() ? "" : " Word repairs a document with such a control, or changes it without asking, and deletes the rest.")
 					+ " In the template, link a control round each value's own place instead.");
 		}
 		return "";

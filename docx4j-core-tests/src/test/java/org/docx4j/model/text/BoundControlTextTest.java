@@ -229,6 +229,7 @@ public class BoundControlTextTest {
 		assertEquals("old\n", text(document(p(control("<w:picture/>", "/a/v", r("old"))), xml)));
 		String w15 = "<w:sdt><w:sdtPr>" + binding("w15", "/a/v") + "</w:sdtPr><w:sdtContent>" + r("old") + "</w:sdtContent></w:sdt>";
 		assertEquals("Word shows plain text linked so", "VALUE\n", text(document(p(w15), xml)));
+		assertEquals("its stored text is unseen", java.util.Arrays.asList("old"), stored(document(p(w15), xml)));
 		String flat = "<a><v>&lt;pkg:package xmlns:pkg=\"http://schemas.microsoft.com/office/2006/xmlPackage\"/></v></a>";
 		assertEquals("old\n", text(document(p(w15), flat)));
 		assertEquals("old\n", text(document(p(w15.replace("</w:sdtPr>", "<w:richText/></w:sdtPr>")), xml)));

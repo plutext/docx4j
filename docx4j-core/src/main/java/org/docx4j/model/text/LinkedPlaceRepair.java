@@ -37,6 +37,7 @@ import org.docx4j.jaxb.Context;
 import org.docx4j.jaxb.McMode;
 import org.docx4j.model.datastorage.BindingHandler;
 import org.docx4j.model.datastorage.BindingTraverserNonXSLT;
+import org.docx4j.model.datastorage.LinkedDocument;
 import org.docx4j.model.datastorage.LinkedPlace;
 import org.docx4j.openpackaging.exceptions.Docx4JException;
 import org.docx4j.openpackaging.io3.RepairMode;
@@ -185,8 +186,13 @@ public final class LinkedPlaceRepair {
 	private boolean unlink(SdtElement sdt) {
 		kept.add(sdt);
 		SdtPr pr = sdt.getSdtPr();
-		// a control whose value is a document, linked by w15:dataBinding, is Word's own rich-text one; a link by an od: tag isn't Word's
-		if (pr.getDataBinding() == null || !BoundValues.isValueLink(pr)) return false;
+		if (pr.getDataBinding() == null) return false; // a link by an od: tag isn't Word's
+		if (LinkedDocument.mayBe(pr)) {
+			// one linked by w15:dataBinding, with no type: where the value is a document it is Word's own rich-text mapping, which works; where
+			// it is plain text Word writes it over all the control holds, without asking (round cr049-e); where there is none, nothing is written
+			String value = values.value(pr.getDataBinding());
+			if (value == null || LinkedDocument.is(value)) return false;
+		}
 		for (Iterator<Object> it = pr.getRPrOrAliasOrLock().iterator(); it.hasNext();) {
 			if (LINK_AND_TYPES.contains(Extractor.name(it.next()))) it.remove();
 		}
@@ -239,7 +245,7 @@ public final class LinkedPlaceRepair {
 		if (value.equals(placeholder ? "" : stored)) return Collections.emptyList(); // Word keeps the content
 
 		List<Object> content = sdt.getSdtContent().getContent();
-		if (LinkedPlace.holdsOnlyAControl(sdt)) {
+		if (LinkedPlace.holdsOnlyAControl(sdt) && !LinkedDocument.mayBe(pr)) { // linked by w15:dataBinding with no type, the outer value is what Word leaves
 			List<SdtElement> inner = new ArrayList<SdtElement>();
 			for (Object o : content) if (XmlUtils.unwrap(o) instanceof SdtElement) inner.add((SdtElement) XmlUtils.unwrap(o));
 			replace(sdt, new ArrayList<Object>(content)); // the inner control is what is left

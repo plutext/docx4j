@@ -30,6 +30,8 @@ import java.util.Arrays;
 import org.docx4j.Docx4J;
 import org.docx4j.Docx4jProperties;
 import org.docx4j.XmlUtils;
+import org.docx4j.model.text.Inspect;
+import org.docx4j.model.text.InspectFinding;
 import org.docx4j.model.text.TextBlock;
 import org.docx4j.model.text.TextCell;
 import org.docx4j.model.text.TextOptions;
@@ -66,6 +68,11 @@ public class LinkedPlaceTest {
 			{ "para-tbl-one", "OLD1/[OLD2]", "[NEWVALUE]" },
 			{ "tbl-one-para", "[OLD1]/OLD2", "NEWVALUE" },
 			{ "tc-nested", "[HEADA,HEADB]/[OLD1OLD2,RIGHT]/[LASTA,LASTB]", "[HEADA,HEADB]/[NEWVALUE,RIGHT]/[LASTA,LASTB]" },
+			// linked by w15:dataBinding, with no type
+			{ "w15r-row", "[HEADA,HEADB]/[OLD1,OLD2]/[LASTA,LASTB]", "[HEADA,HEADB]/[NEWVALUE]/[LASTA,LASTB]" },
+			{ "w15r-cells", "[HEADA,HEADB]/[OLD1,OLD2]/[LASTA,LASTB]", "[HEADA,HEADB]/[NEWVALUE]/[LASTA,LASTB]" },
+			{ "w15r-tbl", "[OLD1,OLD2]/[OLD3,OLD4]", "[NEWVALUE]" },
+			{ "w15r-block", "INNERNEW", "OUTERNEW" },
 			{ "tbl-one-old", null, "[NEWVALUE]" },
 			{ "block-one-w15", null, "NEWVALUE" },
 			{ "tc-two-w15", null, "[HEADA,HEADB]/[NEWVALUE,RIGHT]/[LASTA,LASTB]" },
@@ -129,7 +136,7 @@ public class LinkedPlaceTest {
 	}
 
 	private static String between(String name, String text) {
-		String before = "Before " + name.replace("nested-", "").replaceFirst("^(para-tbl-one|tbl-one-para)$", "new-$1") + "./";
+		String before = "Before " + name.replace("nested-", "").replaceFirst("^(para-tbl-one|tbl-one-para|w15r-.*)$", "new-$1") + "./";
 		assertTrue(name + ": " + text, text.startsWith(before) && text.endsWith("/After./"));
 		return text.substring(before.length(), text.length() - "/After./".length());
 	}
@@ -198,6 +205,31 @@ public class LinkedPlaceTest {
 				assertEquals(shape[0] + ", " + binder, shape[1], between("nested-para-text", stored(bound(pkg, binder))));
 			}
 		}
+	}
+
+	/** The inspector says the outer's stored text is unseen just where the outer's value is what is read. */
+	@Test
+	public void theInspector() throws Exception {
+		for (String[] e : EXPECTED) {
+			if (!e[0].startsWith("nested-") && !e[0].startsWith("w15r-") || e[0].equals("nested-unbound-none-para")) continue;
+			for (RepairMode mode : RepairMode.values()) {
+				WordprocessingMLPackage pkg = load(new File(FILES, e[0] + ".docx"), mode);
+				boolean outerRead = text(Texts.of(load(new File(FILES, e[0] + ".docx"), mode), new TextOptions())).matches(".*(OUTERNEW|NEWVALUE).*");
+				boolean outerFlagged = false;
+				for (InspectFinding f : Inspect.of(pkg).findings()) {
+					// an inner control's own stored text, INNEROLD or SECONDOLD alone, is another finding
+					if (InspectFinding.SDT_STORED_SURFACE.equals(f.getKind())) outerFlagged |= !f.getExcerpt().matches("INNEROLD|SECONDOLD") || e[0].equals("w15r-block") && mode == RepairMode.WORD;
+				}
+				assertEquals(e[0] + ", " + mode, outerRead, outerFlagged);
+			}
+		}
+		// an untyped w15:dataBinding round nothing but a control which states OpenDoPE structure
+		WordprocessingMLPackage pkg = load(new File(FILES, "w15r-block.docx"), RepairMode.NONE);
+		String xml = XmlUtils.marshaltoString(pkg.getMainDocumentPart().getJaxbElement(), true, false);
+		int inner = xml.indexOf("<w:sdtPr>", xml.indexOf("<w:sdtPr>") + 1), end = xml.indexOf("</w:sdtPr>", inner);
+		pkg.getMainDocumentPart().setJaxbElement((Document) XmlUtils.unmarshalString(xml.substring(0, inner) + "<w:sdtPr><w:tag w:val=\"od:condition=c\"/>" + xml.substring(end)));
+		assertTrue(text(Texts.of(pkg, new TextOptions())).contains("INNEROLD"));
+		for (InspectFinding f : Inspect.of(pkg).findings()) assertFalse(f.toString(), InspectFinding.SDT_STORED_SURFACE.equals(f.getKind()));
 	}
 
 	/** A cell holding a table keeps it. */

@@ -68,9 +68,8 @@ public class LinkedPlaceSaveTest {
 
 	private static final File FILES = new File(System.getProperty("user.dir") + "/src/test/resources/OpenDoPE/linked-place");
 
-	/** Those Word's repair keeps, at word; and, at all, one linked by w15:dataBinding with no type, which Word opens silently. */
+	/** Those Word's repair keeps, at word; at all none is left. */
 	private static final List<String> LEFT_AT_WORD = Arrays.asList("nested-same-para.docx", "nested-parent-para.docx");
-	private static final List<String> LEFT_AT_ALL = Arrays.asList("nested-w15-para.docx");
 
 	private static WordprocessingMLPackage load(String name, RepairMode mode) throws Exception {
 		return WordprocessingMLPackage.load(new File(FILES, name), new LoadOptions().repairMode(mode));
@@ -127,7 +126,7 @@ public class LinkedPlaceSaveTest {
 				String at = file.getName() + ", " + mode;
 				WordprocessingMLPackage saved = load(save(load(file.getName(), mode)));
 				assertEquals(at, text(load(file.getName(), mode)), text(saved));
-				boolean left = (mode == RepairMode.WORD ? LEFT_AT_WORD : LEFT_AT_ALL).contains(file.getName());
+				boolean left = mode == RepairMode.WORD && LEFT_AT_WORD.contains(file.getName());
 				assertEquals(at, left, wouldBeRepaired(saved) > 0);
 			}
 		}
