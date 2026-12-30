@@ -184,7 +184,7 @@ public abstract class OpcPackage extends Base implements PackageIdentifier {
 	 */
 	public void beforeSave() throws Docx4JException {
 		refuseSaveThatLoses();
-		if (repairModeChosen && repairMode == RepairMode.WORD && this instanceof WordprocessingMLPackage) {
+		if (repairModeChosen && repairMode != null && repairMode.followsWord() && this instanceof WordprocessingMLPackage) {
 			org.docx4j.model.text.LinkedPlaceRepair.beforeSave((WordprocessingMLPackage) this);
 		}
 	}

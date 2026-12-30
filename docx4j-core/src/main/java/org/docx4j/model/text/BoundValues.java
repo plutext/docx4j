@@ -161,6 +161,11 @@ final class BoundValues {
 		return ListControls.displayTextFor(pr, value);
 	}
 
+	/** Whether Word would put a value in place of what the control holds: a {@code w:dataBinding}, or a {@code w15:dataBinding} on a control with a value's type. */
+	static boolean isValueLink(SdtPr pr) {
+		return pr.getDataBinding() != null && !holdsADocument(pr);
+	}
+
 	private static final String FLAT_OPC = "http://schemas.microsoft.com/office/2006/xmlPackage";
 
 	/** Whether a control has a {@code w15:dataBinding} and no type: what it shows for a Flat OPC value is that document. */

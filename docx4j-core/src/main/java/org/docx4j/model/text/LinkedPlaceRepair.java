@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -109,27 +110,28 @@ public final class LinkedPlaceRepair {
 
 	/** Repairs the controls in a part's content (a document, header or footer), as Word does but for the value, which binding writes. */
 	public static void apply(WordprocessingMLPackage pkg, Object content) {
-		new LinkedPlaceRepair(pkg).all(content);
+		new LinkedPlaceRepair(pkg).all(content, false);
 	}
 
 	/**
-	 * What a save does where the caller chose {@code repair: word} when opening the file ({@code OpcPackage.isRepairModeChosen()}), so
-	 * that Word opens the saved file without asking and shows what that mode reads: Word's repair, the value written too.
+	 * What a save does where the caller chose a repair mode when opening the file ({@code OpcPackage.isRepairModeChosen()}), so
+	 * that Word opens the saved file without asking and shows what that mode reads: under {@code word}, Word's repair, the value
+	 * written too; under {@code all}, each control and all its content kept, and its link and type taken off.
 	 *
 	 * <p>The package in memory is changed. A part never read is looked at on a copy first, and read for good only if something
 	 * in it is to be repaired, so any other is still written byte for byte.
 	 */
 	public static void beforeSave(WordprocessingMLPackage pkg) {
-		boolean any = false;
+		boolean links = pkg.getRepairMode() == RepairMode.ALL, any = false;
 		for (Part part : new ArrayList<Part>(pkg.getParts().getParts().values())) {
 			if (!(part instanceof MainDocumentPart || part instanceof HeaderPart || part instanceof FooterPart || part instanceof FootnotesPart
 					|| part instanceof EndnotesPart || part instanceof CommentsPart)) continue;
 			JaxbXmlPart<?> story = (JaxbXmlPart<?>) part;
 			try {
-				if (!story.isUnmarshalled() && !needsRepair(pkg, story)) continue;
-				List<SdtElement> repaired = new LinkedPlaceRepair(pkg).all(story.getContents());
+				if (!story.isUnmarshalled() && !needsRepair(pkg, story, links)) continue;
+				List<SdtElement> repaired = new LinkedPlaceRepair(pkg).all(story.getContents(), links);
 				any |= !repaired.isEmpty();
-				if (!repaired.isEmpty()) fill(pkg, story, repaired);
+				if (!links && !repaired.isEmpty()) fill(pkg, story, repaired);
 			} catch (Exception e) {
 				log.warn("Couldn't look for content controls to repair in " + part.getPartName().getName() + ", which is saved as it is: " + e.getMessage(), e);
 			}
@@ -140,7 +142,7 @@ public final class LinkedPlaceRepair {
 	}
 
 	/** Whether a part not read yet has something to repair, by a copy of it; first by its bytes, which most parts are told by. */
-	private static boolean needsRepair(WordprocessingMLPackage pkg, JaxbXmlPart<?> part) throws Exception {
+	private static boolean needsRepair(WordprocessingMLPackage pkg, JaxbXmlPart<?> part, boolean links) throws Exception {
 		if (pkg.getSourcePartStore() == null) return true;
 		byte[] bytes;
 		try (InputStream is = pkg.getSourcePartStore().loadPart(part.getPartName().getName().substring(1))) {
@@ -152,7 +154,7 @@ public final class LinkedPlaceRepair {
 		if (!utf16 && !xml.contains("dataBinding")) return false;
 		JaxbXmlPart<?> copy = part.getClass().getConstructor(PartName.class).newInstance(part.getPartName());
 		copy.setPackage(pkg);
-		return !new LinkedPlaceRepair(pkg, true).all(copy.unmarshal(new ByteArrayInputStream(bytes))).isEmpty();
+		return !new LinkedPlaceRepair(pkg, true).all(copy.unmarshal(new ByteArrayInputStream(bytes)), links).isEmpty();
 	}
 
 	private static void fill(WordprocessingMLPackage pkg, JaxbXmlPart<?> part, List<SdtElement> controls) throws Docx4JException {
@@ -167,13 +169,32 @@ public final class LinkedPlaceRepair {
 	}
 
 	/** Repairs every control that wants it, the outer before the inner, and gives those left to write the value in. */
-	private List<SdtElement> all(Object content) {
+	private List<SdtElement> all(Object content, boolean links) {
 		List<SdtElement> repaired = new ArrayList<SdtElement>();
 		for (SdtElement sdt = next(content); sdt != null; sdt = next(content)) {
-			repaired.addAll(repair(sdt));
+			if (links) {
+				if (unlink(sdt)) repaired.add(sdt);
+			} else {
+				repaired.addAll(repair(sdt));
+			}
 		}
 		return repaired;
 	}
+
+	/** Takes off the link, and with it the type, of a control Word would repair: it is then a rich-text one, which may hold anything. */
+	private boolean unlink(SdtElement sdt) {
+		kept.add(sdt);
+		SdtPr pr = sdt.getSdtPr();
+		// a control whose value is a document, linked by w15:dataBinding, is Word's own rich-text one; a link by an od: tag isn't Word's
+		if (pr.getDataBinding() == null || !BoundValues.isValueLink(pr)) return false;
+		for (Iterator<Object> it = pr.getRPrOrAliasOrLock().iterator(); it.hasNext();) {
+			if (LINK_AND_TYPES.contains(Extractor.name(it.next()))) it.remove();
+		}
+		warn("Content control " + nameOf(pr) + " held more than one value's place: its link to the data was taken off, and its content kept");
+		return true;
+	}
+
+	private static final Set<String> LINK_AND_TYPES = Set.of("dataBinding", "text", "date", "dropDownList", "comboBox", "checkbox");
 
 	private void warn(String message) {
 		if (!trial) log.warn(message);

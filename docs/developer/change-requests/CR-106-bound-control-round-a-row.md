@@ -181,13 +181,13 @@ save writes, so that Word opens the file without asking.
 | The mode, given when opening the file | What a save does to such a control |
 |---|---|
 | `word` | Word's repair, the value written: `LinkedPlaceRepair`, then the default binder on the controls it left |
+| `all` | the `w:dataBinding`, or the `w15:dataBinding` on a control of a value's type, is taken off, and the type with it; the content and the tag stay |
 
 - **Only the caller's choice counts:** `OpcPackage.isRepairModeChosen()`, set by the load where `LoadOptions` or `Load3.setRepairMode` gave a mode. Not the
   property, nor a later `setRepairMode`, which is for the save gate. `clone()` and `Docx4J.bind`'s reload carry it. A Flat OPC load, which ignored the mode, takes it now.
 - **Where:** `OpcPackage.beforeSave()`, which every way of saving calls where it called the save gate; not `FlatOpcXmlCreator`, which exporters use, nor a clone.
 - **Parts:** the main part, headers, footers, footnotes, endnotes and comments. One never read is told by its bytes, then on a copy, and is read for good only if
   something in it is to be repaired: any other is still written byte for byte.
-- **At `all`** nothing yet.
 - **Not done:** at `word` a control whose content Word keeps, and in both modes one of several paragraphs. Such a file is saved as it came, and Word asks.
 - The log names each control changed, and at `word` what it held. Where the package is signed it says the signatures won't verify.
 

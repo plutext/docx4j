@@ -50,14 +50,16 @@ import org.slf4j.LoggerFactory;
  * <li>Under {@link #NONE} the control and its content are read, and left by binding, as they are.</li>
  * <li>Under {@link #WORD} it is read, and bound by {@code Docx4J.bind}, as Word's repair leaves it; and <b>a save writes that
  * repair</b>, the value included, so the other content is gone from the saved file.</li>
- * <li>Under {@link #ALL} nothing is repaired for these: as under {@link #NONE}.</li>
+ * <li>Under {@link #ALL} it is read, and left by binding, as under {@link #NONE}; and <b>a save takes the link to the data and the
+ * control's type off</b>, and keeps all its content. The control is then an ordinary one, which can't be filled from the data
+ * again.</li>
  * </ul>
  * Word opens a file saved so without asking. The save does this only where the caller gave the mode when opening the file, with
  * {@link LoadOptions} or {@code Load3}: not where the mode is the property's, nor where {@code setRepairMode} was called on the
  * package afterwards. It changes the package in memory too, says in the log what it changed, and never touches the file that was
  * opened. If the package is signed, its signatures no longer verify. Under {@link #WORD} a control whose content Word's repair would keep
  * is saved as it came (its text is the value already, or it shows its placeholder for an empty value), and Word will still ask; so is one of
- * several paragraphs.
+ * several paragraphs, in both modes.
  *
  * @since 17.3.6 (CR-075 phase 1; {@link #ALL} CR-075 phase 5)
  */

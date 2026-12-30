@@ -68,8 +68,9 @@ public class LinkedPlaceSaveTest {
 
 	private static final File FILES = new File(System.getProperty("user.dir") + "/src/test/resources/OpenDoPE/linked-place");
 
-	/** Those Word's repair keeps. */
+	/** Those Word's repair keeps, at word; and, at all, one linked by w15:dataBinding with no type, which Word opens silently. */
 	private static final List<String> LEFT_AT_WORD = Arrays.asList("nested-same-para.docx", "nested-parent-para.docx");
+	private static final List<String> LEFT_AT_ALL = Arrays.asList("nested-w15-para.docx");
 
 	private static WordprocessingMLPackage load(String name, RepairMode mode) throws Exception {
 		return WordprocessingMLPackage.load(new File(FILES, name), new LoadOptions().repairMode(mode));
@@ -122,21 +123,24 @@ public class LinkedPlaceSaveTest {
 		File[] files = FILES.listFiles((dir, name) -> name.endsWith(".docx"));
 		assertTrue(String.valueOf(files.length), files.length > 30);
 		for (File file : files) {
-			for (RepairMode mode : new RepairMode[] { RepairMode.WORD }) {
+			for (RepairMode mode : new RepairMode[] { RepairMode.WORD, RepairMode.ALL }) {
 				String at = file.getName() + ", " + mode;
 				WordprocessingMLPackage saved = load(save(load(file.getName(), mode)));
 				assertEquals(at, text(load(file.getName(), mode)), text(saved));
-				boolean left = LEFT_AT_WORD.contains(file.getName());
+				boolean left = (mode == RepairMode.WORD ? LEFT_AT_WORD : LEFT_AT_ALL).contains(file.getName());
 				assertEquals(at, left, wouldBeRepaired(saved) > 0);
 			}
 		}
 	}
 
-	/** The control keeps its link, and holds the value. */
+	/** At word the control keeps its link, and holds the value; at all it keeps its content, and loses its link and type but not its tag. */
 	@Test
 	public void whatIsWritten() throws Exception {
 		String word = XmlUtils.marshaltoString(load(save(load("tbl.docx", RepairMode.WORD))).getMainDocumentPart().getContents(), true, false);
 		assertTrue(word, word.contains("w:dataBinding") && word.contains(">NEWVALUE<") && !word.contains(">OLD1<"));
+		String all = XmlUtils.marshaltoString(load(save(load("tbl.docx", RepairMode.ALL))).getMainDocumentPart().getContents(), true, false);
+		assertTrue(all, all.contains(">OLD1<") && all.contains(">OLD4<") && all.contains("<w:tag "));
+		assertFalse(all, all.contains("w:dataBinding") || all.contains("<w:text/>"));
 	}
 
 	/** The mode is the property's, or set after the load, or none: the document part is written as it came. */
@@ -171,7 +175,7 @@ public class LinkedPlaceSaveTest {
 
 	@Test
 	public void everyWayOfSaving() throws Exception {
-		for (RepairMode mode : new RepairMode[] { RepairMode.WORD }) {
+		for (RepairMode mode : new RepairMode[] { RepairMode.WORD, RepairMode.ALL }) {
 			String expected = text(load("nested-tbl-text.docx", mode));
 
 			ByteArrayOutputStream flat = new ByteArrayOutputStream();
@@ -202,23 +206,23 @@ public class LinkedPlaceSaveTest {
 	/** A clone isn't a save: it is as the document is, and is repaired when it is saved itself; so too a document bound before the save. */
 	@Test
 	public void cloneAndBind() throws Exception {
-		WordprocessingMLPackage pkg = load("tbl.docx", RepairMode.WORD);
+		WordprocessingMLPackage pkg = load("tbl.docx", RepairMode.ALL);
 		WordprocessingMLPackage clone = (WordprocessingMLPackage) pkg.clone();
 		assertTrue(clone.isRepairModeChosen());
 		assertEquals(1, wouldBeRepaired(clone));
 		assertEquals(1, wouldBeRepaired(pkg));
 		assertEquals(0, wouldBeRepaired(load(save(clone))));
 
-		pkg = load("tbl.docx", RepairMode.WORD);
+		pkg = load("tbl.docx", RepairMode.ALL);
 		Docx4J.bind(pkg, (org.w3c.dom.Document) null, Docx4J.FLAG_BIND_BIND_XML);
-		assertTrue(pkg.isRepairModeChosen());
+		assertEquals(1, wouldBeRepaired(pkg));
 		assertEquals(0, wouldBeRepaired(load(save(pkg))));
 	}
 
 	/** Saving twice changes nothing more. */
 	@Test
 	public void twice() throws Exception {
-		for (RepairMode mode : new RepairMode[] { RepairMode.WORD }) {
+		for (RepairMode mode : new RepairMode[] { RepairMode.WORD, RepairMode.ALL }) {
 			WordprocessingMLPackage pkg = load("nested-row-text.docx", mode);
 			assertArrayEquals(mode.name(), entry(save(pkg), "word/document.xml"), entry(save(pkg), "word/document.xml"));
 		}
