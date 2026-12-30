@@ -97,9 +97,7 @@ to the data, and the text model.
   doesn't count: such controls are still there when values are written, and the field round one is filled as before.
 - **`repair: word`:** of a table and a paragraph Word keeps the last (round `cr049-d`), and so does docx4j. The part is repaired first as Word does (`LinkedPlaceRepair`), then bound. What Word keeps is kept: where the
   stored text is the value already, where a placeholder shows an empty value, and where the link is to an element holding others. A
-  row's control goes round the one cell left, since Word repairs its own form again. The repair is made by `Docx4J.bind`, in the package it
-  binds, and not by the load, so a load and a save without a bind don't write it; `RepairMode`'s javadoc says so. At `all`
-  nothing is repaired for these.
+  row's control goes round the one cell left, since Word repairs its own form again. A save writes it without a bind too (section 8).
 - **Linked by its `od:xpath` tag alone,** plain text: left alike (Jason, the same way: "leave tag-only fields around rows and tables
   unfilled with a warning"). Word doesn't act on the tag, so there is no repair to avoid; the reason is that a template's content
   isn't deleted. A template could have relied on the old cut, above all round a row of one cell: of 1,893 Word files on hand, 68 with
@@ -174,3 +172,26 @@ read:
 **What was run** (docx4j 17.3.9): three items, a data condition as above and a position condition `position()<last()` beside each other. In the Java, XPath 1.0 and
 XPath 2.0 modes both hold for the first two items. With the third hidden by its own condition, the data condition still holds for the second item, and the position
 condition doesn't.
+
+## 8. A save after a repair mode (30 December 2026)
+
+Decided by Jason ("decisions as recommended", P7 of `bound_controls_round_more_than_one_value.md`, section 4.1): what a repair mode reads, a
+save writes, so that Word opens the file without asking.
+
+| The mode, given when opening the file | What a save does to such a control |
+|---|---|
+| `word` | Word's repair, the value written: `LinkedPlaceRepair`, then the default binder on the controls it left |
+
+- **Only the caller's choice counts:** `OpcPackage.isRepairModeChosen()`, set by the load where `LoadOptions` or `Load3.setRepairMode` gave a mode. Not the
+  property, nor a later `setRepairMode`, which is for the save gate. `clone()` and `Docx4J.bind`'s reload carry it. A Flat OPC load, which ignored the mode, takes it now.
+- **Where:** `OpcPackage.beforeSave()`, which every way of saving calls where it called the save gate; not `FlatOpcXmlCreator`, which exporters use, nor a clone.
+- **Parts:** the main part, headers, footers, footnotes, endnotes and comments. One never read is told by its bytes, then on a copy, and is read for good only if
+  something in it is to be repaired: any other is still written byte for byte.
+- **At `all`** nothing yet.
+- **Not done:** at `word` a control whose content Word keeps, and in both modes one of several paragraphs. Such a file is saved as it came, and Word asks.
+- The log names each control changed, and at `word` what it held. Where the package is signed it says the signatures won't verify.
+
+Over the rounds' 104 files, in each mode, the text read before the save is the text of the saved file in 311 of 312 cases; the other is an empty value, for
+which the placeholder is written. Tests: `LinkedPlaceSaveTest`.
+
+Word 365 opened docx4j's own saved files silently, all 67 (32 saved at `word`, 35 at `all`), each run twice, with no text lost (round `cr106-w2`, 30 December 2026).

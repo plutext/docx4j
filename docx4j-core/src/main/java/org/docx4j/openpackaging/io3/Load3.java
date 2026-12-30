@@ -231,6 +231,7 @@ public class Load3 extends Load {
 		if (packageRelsNotRead != null) p.addLoadFinding(packageRelsNotRead);
 		for (LoadFinding f : mainPartFindings) p.addLoadFinding(f);
 		p.setRepairMode(effectiveRepairMode());
+		p.setRepairModeChosen(repairMode != null);
 		if (mcLoadMode != null) {
 			// before any part is unmarshalled (CR-051 section 3.2), as setWasStrict below
 			p.setMcLoadMode(mcLoadMode);

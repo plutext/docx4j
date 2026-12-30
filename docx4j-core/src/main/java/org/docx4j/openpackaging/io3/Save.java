@@ -184,7 +184,7 @@ public class Save {
 	}
 
 	private boolean saveGuarded(OutputStream realOS) throws Docx4JException  {
-		if (!copy) p.refuseSaveThatLoses();
+		if (!copy) p.beforeSave();
 		handled = new RelationshipWalk.NamesHandled(); // part names: without regard to case
 		 try {
 			 

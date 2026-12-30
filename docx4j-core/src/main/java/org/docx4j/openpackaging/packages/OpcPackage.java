@@ -158,6 +158,37 @@ public abstract class OpcPackage extends Base implements PackageIdentifier {
 		this.repairMode = mode;
 	}
 
+	private boolean repairModeChosen;
+
+	/**
+	 * Whether the caller gave the repair mode when opening this file, by {@link org.docx4j.openpackaging.io3.LoadOptions} or
+	 * {@code Load3.setRepairMode}. Only then does a save repair the document for that mode ({@link RepairMode}): not where the mode
+	 * is the property's, nor where it was set afterwards by {@link #setRepairMode}.
+	 *
+	 * @since 17.3.10
+	 */
+	public boolean isRepairModeChosen() {
+		return repairModeChosen;
+	}
+
+	/** For the load, and for a copy or a reload of this package. See {@link #isRepairModeChosen()}. @since 17.3.10 */
+	public void setRepairModeChosen(boolean chosen) {
+		this.repairModeChosen = chosen;
+	}
+
+	/**
+	 * What every save of the document does before it writes anything: the save gate ({@link #refuseSaveThatLoses()}), then, where
+	 * the caller chose a repair mode when opening the file, the repairs of content which that mode asks of a save.
+	 *
+	 * @since 17.3.10
+	 */
+	public void beforeSave() throws Docx4JException {
+		refuseSaveThatLoses();
+		if (repairModeChosen && repairMode == RepairMode.WORD && this instanceof WordprocessingMLPackage) {
+			org.docx4j.model.text.LinkedPlaceRepair.beforeSave((WordprocessingMLPackage) this);
+		}
+	}
+
 	/** For the load: a custom XML store that couldn't be read, and is read as absent. @since 17.3.6 */
 	public void addUnreadableStore(String itemId, String partName) {
 		unreadableStores.put(itemId.toUpperCase(java.util.Locale.ROOT), partName);
@@ -859,7 +890,7 @@ public abstract class OpcPackage extends Base implements PackageIdentifier {
 		final ZipPartStore partLoader = new ZipPartStore(file, repairMode(options));
 		final Load3 loader = new Load3(partLoader);
 		loader.setMcLoadMode(mcLoadMode(options));
-		loader.setRepairMode(repairMode(options));
+		loader.setRepairMode(options == null ? null : options.getRepairMode()); // null follows the property
 		OpcPackage opcPackage = loader.get();
 		
 		opcPackage.setNew(false);
@@ -901,7 +932,7 @@ public abstract class OpcPackage extends Base implements PackageIdentifier {
 			final ZipPartStore partLoader = new ZipPartStore(is, repairMode(options));
 			final Load3 loader = new Load3(partLoader);
 			loader.setMcLoadMode(mcLoadMode(options));
-			loader.setRepairMode(repairMode(options));
+			loader.setRepairMode(options == null ? null : options.getRepairMode()); // null follows the property
 			OpcPackage opcPackage = loader.get();
 
 			opcPackage.setNew(false);
@@ -959,7 +990,7 @@ public abstract class OpcPackage extends Base implements PackageIdentifier {
 				final ZipPartStore partLoader = new ZipPartStore(is2, repairMode(options));
 				final Load3 loader = new Load3(partLoader);
 				loader.setMcLoadMode(mcLoadMode(options));
-				loader.setRepairMode(repairMode(options));
+				loader.setRepairMode(options == null ? null : options.getRepairMode()); // null follows the property
 				OpcPackage opcPackage = loader.get();
 
 				opcPackage.setNew(false);
@@ -983,7 +1014,12 @@ public abstract class OpcPackage extends Base implements PackageIdentifier {
 		try {
 			FlatOpcXmlImporter xmlPackage = new FlatOpcXmlImporter(is); 
 			xmlPackage.setMcLoadMode(mcLoadMode(options));
-			return xmlPackage.get(); 
+			OpcPackage opcPackage = xmlPackage.get();
+			if (opcPackage != null && options != null && options.getRepairMode() != null) {
+				opcPackage.setRepairMode(options.getRepairMode()); // for the reading, the binding and the save: this load has no repair of its own
+				opcPackage.setRepairModeChosen(true);
+			}
+			return opcPackage;
 		} catch (final Exception e) {
 			throw new Docx4JException("Couldn't load xml from stream ",e);
 		} finally {
@@ -1090,7 +1126,7 @@ public abstract class OpcPackage extends Base implements PackageIdentifier {
 		
 		if (flags == Docx4J.FLAG_SAVE_FLAT_XML) {
 			
-			refuseSaveThatLoses();
+			beforeSave();
 			FlatOpcXmlCreator opcXmlCreator = new FlatOpcXmlCreator(this);
 			opcXmlCreator.populate();
 			opcXmlCreator.marshal(outStream);
@@ -1310,6 +1346,7 @@ public abstract class OpcPackage extends Base implements PackageIdentifier {
 			if (result != null) result.setLoadFindings(loadFindings); // what this package's load found stands on its copy
 			if (result != null) {
 				result.setRepairMode(repairMode);
+				result.setRepairModeChosen(repairModeChosen);
 				result.unreadableStores.putAll(unreadableStores);
 			}
 		} catch (Docx4JException e) {

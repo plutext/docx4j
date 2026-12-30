@@ -18,9 +18,15 @@
  */
 package org.docx4j.model.text;
 
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.docx4j.TraversalUtil;
@@ -28,9 +34,22 @@ import org.docx4j.TraversalUtil.CallbackImpl;
 import org.docx4j.XmlUtils;
 import org.docx4j.jaxb.Context;
 import org.docx4j.jaxb.McMode;
+import org.docx4j.model.datastorage.BindingHandler;
+import org.docx4j.model.datastorage.BindingTraverserNonXSLT;
 import org.docx4j.model.datastorage.LinkedPlace;
+import org.docx4j.openpackaging.exceptions.Docx4JException;
 import org.docx4j.openpackaging.io3.RepairMode;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
+import org.docx4j.openpackaging.parts.JaxbXmlPart;
+import org.docx4j.openpackaging.parts.Part;
+import org.docx4j.openpackaging.parts.PartName;
+import org.docx4j.openpackaging.parts.WordprocessingML.CommentsPart;
+import org.docx4j.openpackaging.parts.WordprocessingML.EndnotesPart;
+import org.docx4j.openpackaging.parts.WordprocessingML.FooterPart;
+import org.docx4j.openpackaging.parts.WordprocessingML.FootnotesPart;
+import org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart;
+import org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart;
+import org.docx4j.openpackaging.parts.relationships.Namespaces;
 import org.docx4j.wml.CTSdtCell;
 import org.docx4j.wml.CTSdtContentCell;
 import org.docx4j.wml.CTSdtRow;
@@ -43,6 +62,7 @@ import org.docx4j.wml.SdtPr;
 import org.docx4j.wml.Tbl;
 import org.docx4j.wml.Tc;
 import org.docx4j.wml.Tr;
+import org.opendope.xpaths.Xpaths;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -68,7 +88,15 @@ public final class LinkedPlaceRepair {
 	/** Controls looked at, and left as they are. */
 	private final Set<Object> kept = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
 
+	/** Whether this is on a copy, to see what would be repaired. */
+	private final boolean trial;
+
 	private LinkedPlaceRepair(WordprocessingMLPackage pkg) {
+		this(pkg, false);
+	}
+
+	private LinkedPlaceRepair(WordprocessingMLPackage pkg, boolean trial) {
+		this.trial = trial;
 		this.pkg = pkg;
 		this.values = new BoundValues(pkg);
 	}
@@ -79,10 +107,84 @@ public final class LinkedPlaceRepair {
 		return mode == RepairMode.WORD;
 	}
 
-	/** Repairs the controls in a part's content (a document, header or footer). */
+	/** Repairs the controls in a part's content (a document, header or footer), as Word does but for the value, which binding writes. */
 	public static void apply(WordprocessingMLPackage pkg, Object content) {
-		LinkedPlaceRepair repair = new LinkedPlaceRepair(pkg);
-		for (SdtElement sdt = repair.next(content); sdt != null; sdt = repair.next(content)) repair.repair(sdt);
+		new LinkedPlaceRepair(pkg).all(content);
+	}
+
+	/**
+	 * What a save does where the caller chose {@code repair: word} when opening the file ({@code OpcPackage.isRepairModeChosen()}), so
+	 * that Word opens the saved file without asking and shows what that mode reads: Word's repair, the value written too.
+	 *
+	 * <p>The package in memory is changed. A part never read is looked at on a copy first, and read for good only if something
+	 * in it is to be repaired, so any other is still written byte for byte.
+	 */
+	public static void beforeSave(WordprocessingMLPackage pkg) {
+		boolean any = false;
+		for (Part part : new ArrayList<Part>(pkg.getParts().getParts().values())) {
+			if (!(part instanceof MainDocumentPart || part instanceof HeaderPart || part instanceof FooterPart || part instanceof FootnotesPart
+					|| part instanceof EndnotesPart || part instanceof CommentsPart)) continue;
+			JaxbXmlPart<?> story = (JaxbXmlPart<?>) part;
+			try {
+				if (!story.isUnmarshalled() && !needsRepair(pkg, story)) continue;
+				List<SdtElement> repaired = new LinkedPlaceRepair(pkg).all(story.getContents());
+				any |= !repaired.isEmpty();
+				if (!repaired.isEmpty()) fill(pkg, story, repaired);
+			} catch (Exception e) {
+				log.warn("Couldn't look for content controls to repair in " + part.getPartName().getName() + ", which is saved as it is: " + e.getMessage(), e);
+			}
+		}
+		if (any && pkg.getRelationshipsPart().getRelationshipByType(Namespaces.DIGITAL_SIGNATURE_ORIGIN) != null) {
+			log.warn("The package is signed, and its repair changes it: its signatures will no longer verify. Remove them, or sign it again.");
+		}
+	}
+
+	/** Whether a part not read yet has something to repair, by a copy of it; first by its bytes, which most parts are told by. */
+	private static boolean needsRepair(WordprocessingMLPackage pkg, JaxbXmlPart<?> part) throws Exception {
+		if (pkg.getSourcePartStore() == null) return true;
+		byte[] bytes;
+		try (InputStream is = pkg.getSourcePartStore().loadPart(part.getPartName().getName().substring(1))) {
+			if (is == null) return false;
+			bytes = is.readAllBytes();
+		}
+		String xml = new String(bytes, StandardCharsets.ISO_8859_1);
+		boolean utf16 = bytes.length > 1 && (bytes[0] == (byte) 0xFE || bytes[0] == (byte) 0xFF || bytes[0] == 0 || bytes[1] == 0);
+		if (!utf16 && !xml.contains("dataBinding")) return false;
+		JaxbXmlPart<?> copy = part.getClass().getConstructor(PartName.class).newInstance(part.getPartName());
+		copy.setPackage(pkg);
+		return !new LinkedPlaceRepair(pkg, true).all(copy.unmarshal(new ByteArrayInputStream(bytes))).isEmpty();
+	}
+
+	private static void fill(WordprocessingMLPackage pkg, JaxbXmlPart<?> part, List<SdtElement> controls) throws Docx4JException {
+		Map<String, Xpaths.Xpath> xpaths = new HashMap<String, Xpaths.Xpath>();
+		if (pkg.getMainDocumentPart().getXPathsPart() != null) {
+			for (Xpaths.Xpath xpath : pkg.getMainDocumentPart().getXPathsPart().getContents().getXpath()) xpaths.put(xpath.getId(), xpath);
+		}
+		BindingHandler.getHyperlinkResolver().activateHyperlinkStyle(pkg);
+		for (SdtElement sdt : controls) {
+			new BindingTraverserNonXSLT().traverseToBind(part, new ArrayList<Object>(Collections.singletonList(sdt)), xpaths);
+		}
+	}
+
+	/** Repairs every control that wants it, the outer before the inner, and gives those left to write the value in. */
+	private List<SdtElement> all(Object content) {
+		List<SdtElement> repaired = new ArrayList<SdtElement>();
+		for (SdtElement sdt = next(content); sdt != null; sdt = next(content)) {
+			repaired.addAll(repair(sdt));
+		}
+		return repaired;
+	}
+
+	private void warn(String message) {
+		if (!trial) log.warn(message);
+	}
+
+	private static String nameOf(SdtPr pr) {
+		for (Object o : pr.getRPrOrAliasOrLock()) {
+			Object v = XmlUtils.unwrap(o);
+			if (v instanceof SdtPr.Alias && ((SdtPr.Alias) v).getVal() != null && !((SdtPr.Alias) v).getVal().isEmpty()) return "\"" + ((SdtPr.Alias) v).getVal() + "\"";
+		}
+		return pr.getTag() != null && pr.getTag().getVal() != null && !pr.getTag().getVal().isEmpty() ? "tagged \"" + pr.getTag().getVal() + "\"" : "with no title or tag";
 	}
 
 	/** The first control, the outer before the inner, still to be looked at. */
@@ -103,19 +205,25 @@ public final class LinkedPlaceRepair {
 		return found[0];
 	}
 
-	private void repair(SdtElement sdt) {
+	/** Word's repair of one control; the control or controls left to write a value in, none where Word keeps the content. */
+	private List<SdtElement> repair(SdtElement sdt) {
 		kept.add(sdt); // once is enough, whatever comes of it
+		SdtElement left = sdt;
 		SdtPr pr = sdt.getSdtPr();
 		String value = BoundValues.showsText(pr) ? values.value(pr.getDataBinding()) : null;
 		if (value != null) value = BoundValues.shown(pr, value, pkg, null);
-		if (value == null || values.hasElements(pr.getDataBinding(), pr.getDataBinding().getXpath())) return;
+		if (value == null || values.hasElements(pr.getDataBinding(), pr.getDataBinding().getXpath())) return Collections.emptyList();
 		boolean placeholder = Extractor.showingPlaceholder(pr);
-		if (value.equals(placeholder ? "" : storedText(sdt))) return; // Word keeps the content
+		String stored = storedText(sdt);
+		if (value.equals(placeholder ? "" : stored)) return Collections.emptyList(); // Word keeps the content
 
 		List<Object> content = sdt.getSdtContent().getContent();
 		if (LinkedPlace.holdsOnlyAControl(sdt)) {
-			replace(sdt, new java.util.ArrayList<Object>(content)); // the inner control is what is left
-			return;
+			List<SdtElement> inner = new ArrayList<SdtElement>();
+			for (Object o : content) if (XmlUtils.unwrap(o) instanceof SdtElement) inner.add((SdtElement) XmlUtils.unwrap(o));
+			replace(sdt, new ArrayList<Object>(content)); // the inner control is what is left
+			warn("Content control " + nameOf(pr) + " held only another control: repaired as Word does, and taken from round it");
+			return inner;
 		}
 		plainText(pr);
 		Tbl tbl = first(content, Tbl.class);
@@ -134,13 +242,14 @@ public final class LinkedPlaceRepair {
 		}
 		if (sdt instanceof CTSdtRow) {
 			Tr tr = first(content, Tr.class);
-			if (tr == null) return;
+			if (tr == null) return Collections.emptyList();
 			CTSdtCell cell = new ObjectFactory().createCTSdtCell();
 			cell.setSdtPr(pr);
 			cell.setSdtContent(new CTSdtContentCell());
 			cell.getSdtContent().getContent().add(new ObjectFactory().createCTSdtContentCellTc(emptied(first(tr.getContent(), Tc.class))));
 			tr.getContent().clear();
 			tr.getContent().add(new ObjectFactory().createTrSdt(cell));
+			left = cell;
 			replace(sdt, Collections.<Object>singletonList(tr));
 		} else if (sdt instanceof CTSdtCell) {
 			Tc tc = emptied(first(content, Tc.class));
@@ -169,7 +278,9 @@ public final class LinkedPlaceRepair {
 				content.add(r);
 			}
 		}
-		log.warn("Content control linked to " + pr.getDataBinding().getXpath() + " held more than one value's place: repaired as Word does, and its other content (text, pictures, controls) taken out");
+		warn("Content control " + nameOf(pr) + ", linked to " + pr.getDataBinding().getXpath() + ", held more than one value's place: repaired as Word does, and its content"
+				+ " (text, pictures, controls) taken out but for the place of the value. It held: " + (stored.length() > 80 ? stored.substring(0, 80) + "..." : stored));
+		return Collections.singletonList(left);
 	}
 
 	/** Word shows a linked rich-text control as plain text, and saves it so. */

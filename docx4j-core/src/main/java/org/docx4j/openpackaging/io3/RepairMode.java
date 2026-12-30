@@ -43,16 +43,21 @@ import org.slf4j.LoggerFactory;
  * as written.</li>
  * </ul>
  *
- * <p>A content control bound to one value but round more than one value's place (a table row, several cells, a larger
- * table, other controls) is one Word reads only through a repair, which writes the value and deletes the rest (since
- * 17.3.10; CR-072, CR-106):
+ * <p>A content control linked to one value but round more than one value's place (a table row, several cells, a larger
+ * table, a cell holding a table, other controls) is one Word reads only through a repair, which writes the value and deletes
+ * the rest (since 17.3.10; CR-072, CR-106):
  * <ul>
- * <li>Under {@link #WORD} the text model reads the control as that repair leaves it, and changes nothing;
- * {@code Docx4J.bind} makes the repair in the package it binds, so a save after it has the repair. The load doesn't
- * make it: a package loaded and saved, and not bound, keeps the control as it was, and Word will still repair it.</li>
- * <li>Under {@link #NONE} and {@link #ALL} nothing is repaired for these: the control and its content are read, and left
- * by binding, as they are.</li>
+ * <li>Under {@link #NONE} the control and its content are read, and left by binding, as they are.</li>
+ * <li>Under {@link #WORD} it is read, and bound by {@code Docx4J.bind}, as Word's repair leaves it; and <b>a save writes that
+ * repair</b>, the value included, so the other content is gone from the saved file.</li>
+ * <li>Under {@link #ALL} nothing is repaired for these: as under {@link #NONE}.</li>
  * </ul>
+ * Word opens a file saved so without asking. The save does this only where the caller gave the mode when opening the file, with
+ * {@link LoadOptions} or {@code Load3}: not where the mode is the property's, nor where {@code setRepairMode} was called on the
+ * package afterwards. It changes the package in memory too, says in the log what it changed, and never touches the file that was
+ * opened. If the package is signed, its signatures no longer verify. Under {@link #WORD} a control whose content Word's repair would keep
+ * is saved as it came (its text is the value already, or it shows its placeholder for an empty value), and Word will still ask; so is one of
+ * several paragraphs.
  *
  * @since 17.3.6 (CR-075 phase 1; {@link #ALL} CR-075 phase 5)
  */
