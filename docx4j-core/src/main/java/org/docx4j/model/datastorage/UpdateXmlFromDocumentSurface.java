@@ -250,6 +250,10 @@ public class UpdateXmlFromDocumentSurface {
 				// its text is the template's, since binding leaves it as it is (CR-106): not data to write back
 				log.debug("Ignoring a control round more than one value's place");
 
+			} else if (sdtPr.getByClass(SdtPr.RichText.class)==null && LinkedDocument.isLeft(sdtPr, pkg)) {
+
+				LinkedDocument.warn(sdtPr, "the document in the data is");
+
 			} else if (sdtPr.getDataBinding()!=null && pic!=null) {
 
 				log.warn("TODO: consider Picture handling {}", sdtPr.getId().getVal());

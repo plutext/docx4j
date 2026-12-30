@@ -166,6 +166,17 @@
 		</xsl:when>
 
 		<!--  11.1.8 width=n|auto rich text cc containing w:drawing -->
+		<!-- linked by w15:dataBinding to a whole document (Word 2013's rich-text mapping): left as it is (LinkedDocument) -->
+  		<xsl:when test="w:sdtPr/w15:dataBinding and not($rich) and java:org.docx4j.model.datastorage.BindingTraverserXSLT.leavesLinkedDocument($wmlPackage, w:sdtPr)">
+			<xsl:copy>
+				<xsl:copy-of select="w:sdtPr"/>
+				<xsl:copy-of select="w:sdtEndPr"/>
+				<w:sdtContent>
+					<xsl:apply-templates select="w:sdtContent/node()"/>
+				</w:sdtContent>
+			</xsl:copy>
+  		</xsl:when>
+
   		<xsl:when test="contains(string(w:sdtPr/w:tag/@w:val), 'od:Handler=picture') and contains(string(w:sdtPr/w:tag/@w:val), 'width=')">
   		
 			<xsl:copy>

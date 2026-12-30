@@ -2400,6 +2400,25 @@ public class BindingTraverserXSLT extends BindingTraverserCommonImpl {
 		return "";
 	}
 
+	/**
+	 * Whether a control is linked to a whole document, which is left as it is, with a WARN ({@link LinkedDocument}).
+	 *
+	 * @since 17.3.10
+	 */
+	public static boolean leavesLinkedDocument(WordprocessingMLPackage pkg, NodeIterator sdtPrNodeIt) {
+		Node node = sdtPrNodeIt.nextNode();
+		if (node == null) return false;
+		try {
+			SdtPr sdtPr = (SdtPr) XmlUtils.unmarshal(node);
+			if (!LinkedDocument.isLeft(sdtPr, pkg)) return false;
+			LinkedDocument.warn(sdtPr, "the control is");
+			return true;
+		} catch (JAXBException e) {
+			log.error(e.getMessage(), e);
+			return false;
+		}
+	}
+
 	/** {@code w:lid}, else the document's default language, else null (the platform's). */
 	static String dateLanguage(CTSdtDate sdtDate, WordprocessingMLPackage pkg) {
 		if (sdtDate.getLid() != null && sdtDate.getLid().getVal() != null && !sdtDate.getLid().getVal().trim().isEmpty()) {

@@ -373,6 +373,9 @@ public class BindingTraverserNonXSLT extends BindingTraverserCommonImpl {
 			} else if (LinkedPlace.holdsMoreThanOneValue(sdt)) {
 				warnLeftAsItIs(sdt); // CR-106; the controls inside it are bound as the traversal goes on
 
+			} else if (LinkedDocument.isLeft(sdtPr, pkg)) {
+				LinkedDocument.warn(sdtPr, "the control is");
+
 			} else if (sdtPr.getDataBinding()!=null && pic!=null
 					&& applyPicturePlaceholderIfEmpty(sdt, pkg, part, xpathsMap)) {
 				// CR-063 D11: an empty node shows docx4j's placeholder picture in Word's form

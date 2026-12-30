@@ -30,6 +30,7 @@ import javax.xml.xpath.XPathConstants;
 import jakarta.xml.bind.JAXBElement;
 
 import org.docx4j.XmlUtils;
+import org.docx4j.model.datastorage.LinkedDocument;
 import org.docx4j.model.datastorage.BindingHandler;
 import org.docx4j.model.datastorage.BindingTraverserXSLT;
 import org.docx4j.model.datastorage.ListControls;
@@ -150,7 +151,7 @@ final class BoundValues {
 	 * linked by {@code w15:dataBinding}.
 	 */
 	static String shown(SdtPr pr, String value, WordprocessingMLPackage pkg, String defaultLanguage) {
-		if (value.contains(FLAT_OPC) && holdsADocument(pr)) return null;
+		if (LinkedDocument.is(value) && LinkedDocument.mayBe(pr)) return null;
 		CTSdtCheckbox checkbox = (CTSdtCheckbox) pr.getByClass(CTSdtCheckbox.class);
 		if (checkbox != null) {
 			boolean checked = "true".equals(value) || "1".equals(value); // Word reads anything else as false
@@ -163,20 +164,7 @@ final class BoundValues {
 
 	/** Whether Word would put a value in place of what the control holds: a {@code w:dataBinding}, or a {@code w15:dataBinding} on a control with a value's type. */
 	static boolean isValueLink(SdtPr pr) {
-		return pr.getDataBinding() != null && !holdsADocument(pr);
-	}
-
-	private static final String FLAT_OPC = "http://schemas.microsoft.com/office/2006/xmlPackage";
-
-	/** Whether a control has a {@code w15:dataBinding} and no type: what it shows for a Flat OPC value is that document. */
-	private static boolean holdsADocument(SdtPr pr) {
-		boolean w15 = false;
-		for (Object o : pr.getRPrOrAliasOrLock()) {
-			String name = Extractor.name(o);
-			if ("dataBinding".equals(name)) w15 = o instanceof JAXBElement && !WML.equals(((JAXBElement<?>) o).getName().getNamespaceURI());
-			else if ("text".equals(name) || "date".equals(name) || "dropDownList".equals(name) || "comboBox".equals(name) || "checkbox".equals(name)) return false;
-		}
-		return w15;
+		return pr.getDataBinding() != null && !LinkedDocument.mayBe(pr);
 	}
 
 	/** The character a check box declares for a state ({@code w14:val}, in hex), else Word's usual one. */

@@ -215,3 +215,11 @@ are, the inner controls by their own values. In `word` mode the outer value, but
 **Plain text linked by `w15:dataBinding`**, with no type, is read as its value, as Word shows it (docx4j-core-ts's round
 `core-ts-bound-kinds`). A Flat OPC value is still read as stored, and so is one with an explicit `w:richText`.
 Tests: `LinkedPlaceTest`.
+
+## 10. A control linked to a whole document (30 December 2026)
+
+Word 2013's rich-text mapping: `w15:dataBinding`, no value's type, the node holding a Flat OPC document. Until 17.3.10 all three binders wrote its
+markup in the control as text (docx4j-python found it), and `UpdateXmlFromDocumentSurface` put the control's text in place of the document in the data where the
+control had an `od:xpath` tag and no `od:progid`. Now (Jason, through the portfolio session: "yes") both leave it, each with a WARN: `LinkedDocument`, which
+the text model uses too. Word refreshes the control when it opens the file. Converting the document, as `od:progid=Word.Document` is, is for after the
+release. Tests: `LinkedDocumentTest`.
