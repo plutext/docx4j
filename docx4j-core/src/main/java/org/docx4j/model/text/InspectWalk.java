@@ -575,20 +575,21 @@ final class InspectWalk {
 
 	/** A run's stored text (INSPECTION.md): {@code w:t}, {@code w:delText}, {@code w:instrText}, {@code w:delInstrText}, a code point per {@code w:sym}; {@code m:t}. */
 	static String runText(Element r) {
-		return text(r, true);
+		return text(r, true, null);
 	}
 
-	/** A run's display text: its stored text but a field's instruction. */
-	static String displayText(Element r) {
-		return text(r, false);
+	/** A run's display text: its stored text but a field's instruction, unless it is in no field's code. */
+	private String displayText(Element r) {
+		return text(r, false, shownCode);
 	}
 
-	private static String text(Element r, boolean instructions) {
+	private static String text(Element r, boolean instructions, Set<Element> shown) {
 		StringBuilder sb = new StringBuilder();
 		for (Node c = r.getFirstChild(); c != null; c = c.getNextSibling()) {
 			if (!(c instanceof Element)) continue;
 			Element e = (Element) c;
-			if (is(e, W, "t") || is(e, W, "delText") || is(e, M, "t") || instructions && (is(e, W, "instrText") || is(e, W, "delInstrText"))) {
+			if (is(e, W, "t") || is(e, W, "delText") || is(e, M, "t")
+					|| (is(e, W, "instrText") || is(e, W, "delInstrText")) && (instructions || shown.contains(e))) {
 				sb.append(e.getTextContent());
 			} else if (is(e, W, "sym")) {
 				int cp = symbol(e);
@@ -704,6 +705,7 @@ final class InspectWalk {
 		this.part = p;
 		this.storyKind = kind;
 		this.tocRuns = tocSpans(root);
+		pairFields(root);
 		walkBranches(p, root, needs);
 		walkParagraphs(p, root, needs);
 		walkFields(p, root, needs);
@@ -1938,41 +1940,124 @@ final class InspectWalk {
 
 	// --- fields -------------------------------------------------------------------------------------
 
+	/** The {@code w:fldChar}s that begin a field the file, as it is, doesn't end. */
+	private Set<Element> noEnds = Collections.emptySet();
+	/** Those of them that have no end in any view: no field, in Word or in an output, and nothing to report as one. */
+	private Set<Element> noFields = Collections.emptySet();
+	/** The field instructions in no field's code: text, which Word shows (round core-ts-field-no-end) and the text model reads. */
+	private Set<Element> shownCode = Collections.emptySet();
+
+	private static <E> Set<E> identitySet() {
+		return Collections.newSetFromMap(new IdentityHashMap<E, Boolean>());
+	}
+
+	/** Pairs the story's field characters: {@link #noEnds}, {@link #noFields} and {@link #shownCode}. @since 17.3.10 */
+	private void pairFields(Element root) {
+		noEnds = identitySet();
+		noFields = identitySet();
+		shownCode = identitySet();
+		List<Element> chars = iter(root, W, "fldChar");
+		List<Element> open = new ArrayList<Element>();
+		// begins read in some view, and those with an end in one: as marked up, accepted and original, a text box or a note apart
+		Set<Element> read = identitySet(), ended = identitySet();
+		List<Map<Element, List<Element>>> views = new ArrayList<Map<Element, List<Element>>>();
+		for (int v = 0; v < 3; v++) views.add(new IdentityHashMap<Element, List<Element>>());
+		for (Element e : chars) {
+			String t = w(e, "fldCharType");
+			boolean begin = "begin".equals(t);
+			if (!begin && !"end".equals(t)) continue;
+			if (begin) open.add(e);
+			else if (!open.isEmpty()) open.remove(open.size() - 1);
+			Set<String> n = contextNeeds(e, root, Collections.<String>emptySet());
+			if (n.contains(InspectFinding.NEVER)) continue;
+			Element story = InspectXml.ancestor(e, W, "txbxContent", W, "footnote", W, "endnote", W, "comment");
+			if (begin) read.add(e);
+			for (int v = 0; v < 3; v++) {
+				if (v == 1 && (n.contains(InspectFinding.VIEW_ORIGINAL) || n.contains(InspectFinding.VIEW_MARKUP))) continue;
+				if (v == 2 && (n.contains(InspectFinding.NOT_ORIGINAL) || n.contains(InspectFinding.VIEW_MARKUP))) continue;
+				List<Element> stack = views.get(v).computeIfAbsent(story == null ? root : story, k -> new ArrayList<Element>());
+				if (begin) stack.add(e);
+				else if (!stack.isEmpty()) ended.add(stack.remove(stack.size() - 1));
+			}
+		}
+		noEnds.addAll(open);
+		for (Element e : open) if (read.contains(e) && !ended.contains(e)) noFields.add(e);
+
+		List<boolean[]> fields = new ArrayList<boolean[]>(); // in its code; those with no end in the file, at the bottom, stay
+		int inCode = 0;
+		for (Element e : iter(root, W, "fldChar", W, "instrText", W, "delInstrText")) {
+			if (!is(e, W, "fldChar")) {
+				if (inCode == 0) shownCode.add(e);
+				continue;
+			}
+			if (noFields.contains(e)) continue;
+			String t = w(e, "fldCharType");
+			if ("begin".equals(t)) {
+				fields.add(new boolean[] { true });
+				inCode++;
+			} else if (!fields.isEmpty()) {
+				boolean[] f = fields.get(fields.size() - 1);
+				if (f[0]) {
+					f[0] = false;
+					inCode--;
+				}
+				if ("end".equals(t)) fields.remove(fields.size() - 1);
+			}
+		}
+	}
+
 	private void walkFields(String p, Element root, Set<String> needs) {
-		List<Object[]> stack = new ArrayList<Object[]>(); // {runs, code}
+		// one with no end keeps only the runs read while it is the innermost: with no separate it is in its code to the end
+		// of the story, and would take in the code of every field after it
+		List<Object[]> unended = new ArrayList<Object[]>(); // {runs, code}; those open round a field with an end are all here
+		List<Object[]> stack = new ArrayList<Object[]>(); // the same, of the fields with an end
 		for (Element e : iter(root, W, "fldChar", W, "instrText", W, "delInstrText", W, "fldSimple")) {
 			if (is(e, W, "fldSimple")) {
 				String instr = w(e, "instr") == null ? "" : w(e, "instr");
 				fieldFindings(p, path(e), null, "", null, instr, plus(contextNeeds(e, root, needs), InspectFinding.FIELD_CODES), e);
 				continue;
 			}
+			Object[] innermost = !stack.isEmpty() ? stack.get(stack.size() - 1) : unended.isEmpty() ? null : unended.get(unended.size() - 1);
 			if (is(e, W, "fldChar")) {
+				if (noFields.contains(e)) continue;
 				String t = w(e, "fldCharType");
 				if ("begin".equals(t)) {
-					stack.add(new Object[] { new ArrayList<Element>(), Boolean.TRUE });
-				} else if ("separate".equals(t) && !stack.isEmpty()) {
-					stack.get(stack.size() - 1)[1] = Boolean.FALSE;
+					(noEnds.contains(e) ? unended : stack).add(new Object[] { new ArrayList<Element>(), Boolean.TRUE });
+				} else if ("separate".equals(t) && innermost != null) {
+					innermost[1] = Boolean.FALSE;
 				} else if ("end".equals(t) && !stack.isEmpty()) {
-					@SuppressWarnings("unchecked")
-					List<Element> runs = (List<Element>) stack.remove(stack.size() - 1)[0];
-					if (!runs.isEmpty()) {
-						Element first = runs.get(0), last = runs.get(runs.size() - 1);
-						StringBuilder instr = new StringBuilder();
-						for (Element r : runs) instr.append(runText(r));
-						String lastText = runText(last);
-						fieldFindings(p, path(first), 0, last != first ? path(last) : "", lastText.codePointCount(0, lastText.length()),
-								instr.toString(), plus(contextNeeds(first, root, needs), InspectFinding.FIELD_CODES), first);
-					}
+					codeFindings(p, root, runsOf(stack.remove(stack.size() - 1)), needs);
 				}
 				continue;
 			}
+			if (shownCode.contains(e)) continue;
 			Element r = parent(e);
-			for (Object[] f : stack) {
-				@SuppressWarnings("unchecked")
-				List<Element> runs = (List<Element>) f[0];
-				if ((Boolean) f[1] && (runs.isEmpty() || runs.get(runs.size() - 1) != r)) runs.add(r);
-			}
+			for (Object[] f : stack) addRun(f, r);
+			if (stack.isEmpty() && innermost != null) addRun(innermost, r);
 		}
+		// no end in the file as it is, but one in a view of its tracked changes: a field there
+		for (Object[] f : unended) codeFindings(p, root, runsOf(f), needs);
+	}
+
+	@SuppressWarnings("unchecked")
+	private static List<Element> runsOf(Object[] field) {
+		return (List<Element>) field[0];
+	}
+
+	private static void addRun(Object[] field, Element r) {
+		List<Element> runs = runsOf(field);
+		if ((Boolean) field[1] && (runs.isEmpty() || runs.get(runs.size() - 1) != r)) runs.add(r);
+	}
+
+	/** The findings of a complex field whose code is these runs. */
+	private void codeFindings(String p, Element root, List<Element> runs, Set<String> needs) {
+		if (runs.isEmpty()) return;
+		Element first = runs.get(0), last = runs.get(runs.size() - 1);
+		StringBuilder instr = new StringBuilder();
+		for (Element r : runs) instr.append(runText(r));
+		String lastText = runText(last);
+		fieldFindings(p, path(first), 0, last != first ? path(last) : "", lastText.codePointCount(0, lastText.length()),
+				instr.toString(), plus(contextNeeds(first, root, needs), InspectFinding.FIELD_CODES), first);
 	}
 
 	private void fieldFindings(String p, String path, Integer start, String endPath, Integer end, String instr, Set<String> needs, Element el) {

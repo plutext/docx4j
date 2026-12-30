@@ -256,6 +256,21 @@ final class Extractor {
 		this.unreadableStyles = unreadable;
 	}
 
+	/** A reading of what {@code x} reads, in its view, for its field characters alone ({@link #noEndsIn}). */
+	private Extractor(Extractor x) {
+		this.pkg = x.pkg;
+		this.options = x.options;
+		this.view = x.view;
+		this.mode = x.mode;
+		this.plan = x.plan;
+		this.propertyResolver = x.propertyResolver;
+		this.unreadableStyles = x.unreadableStyles;
+		this.root = x.root;
+		this.nested = x.nested;
+		this.boundValues = x.boundValues();
+		this.pairing = new ArrayDeque<Object>();
+	}
+
 	// --- the package ---------------------------------------------------------------------------------
 
 	TextResult extract() {
@@ -346,6 +361,7 @@ final class Extractor {
 		Extractor first = new Extractor(pkg, o, mode);
 		first.nested = true;
 		first.collectBookmarks = true;
+		first.noEnds = noEnds;
 		first.extract();
 		fieldValues().bookmarks.putAll(first.bookmarkTexts);
 	}
@@ -420,6 +436,7 @@ final class Extractor {
 		List<TextBlock> out = new ArrayList<TextBlock>();
 		Story story = new Story(kind, prefix, part);
 		Object v = unwrap(content);
+		story.items = storyItemsOf(v);
 		List<Object> items = blockItems(v);
 		if (items != null && !(v instanceof P)) {
 			blocks(items, prefix, story, out);
@@ -496,6 +513,8 @@ final class Extractor {
 		final Part part;
 		/** Open complex fields, outermost first; a field may span paragraphs. */
 		final Deque<FieldState> fields = new ArrayDeque<FieldState>();
+		/** The whole story's items, in which a field's end is looked for: what {@code blocks} is first given, unless set before. */
+		List<Object> items;
 		/** What was anchored since the last flush (text boxes, charts, SmartArt, embedded packages), to follow its anchor (or its table). */
 		final List<Anchored> pending = new ArrayList<Anchored>();
 		int tableDepth;
@@ -705,6 +724,7 @@ final class Extractor {
 
 	private void blocks(List<Object> items, String prefix, Story story, List<TextBlock> sink, RunState state) {
 		if (items == null) return;
+		if (story.items == null) story.items = items;
 		resolvedAlternateContent(items, prefix, story);
 		// a drop cap's frame paragraph just read, and its w:p: the paragraph next takes it (REQ-521)
 		TextBlock dropCap = null;
@@ -838,6 +858,12 @@ final class Extractor {
 			TextBlock dropCap, P dropCapP) {
 		P first = chain.get(0);
 		P last = chain.get(chain.size() - 1);
+		if (pairing != null) {
+			boolean valued = boundText != null; // a bound value is shown in place of the content
+			boundText = null;
+			if (!valued) for (P p : chain) runs(p.getContent(), new Paragraph(new TextBlock(TextBlock.Kind.PARAGRAPH, story.kind, addresses.get(0)), p, addresses.get(0), story), state);
+			return null;
+		}
 		for (P p : chain) if (p != last) joinedInto.put(p, last);
 		TextBlock block = new TextBlock(TextBlock.Kind.PARAGRAPH, story.kind, addresses.get(0));
 		block.paraId = first.getParaId();
@@ -993,6 +1019,7 @@ final class Extractor {
 	// --- altChunk (REQ-513) ----------------------------------------------------------------------------
 
 	private void altChunk(CTAltChunk chunk, String address, Story story, List<TextBlock> sink) {
+		if (pairing != null) return; // stories of its own
 		Part part = story.part == null || chunk.getId() == null || story.part.getRelationshipsPart(false) == null ? null
 				: story.part.getRelationshipsPart(false).getPart(chunk.getId());
 		if (!(part instanceof AlternativeFormatInputPart)) return;
@@ -1723,6 +1750,10 @@ final class Extractor {
 	}
 
 	private void run(R r, Paragraph para, RunState state) {
+		if (pairing != null) {
+			for (Object item : r.getContent()) pair(item, para, state);
+			return;
+		}
 		boolean hidden = isHiddenRun(r, para.p, para.cell);
 		int before = textLength(para.block);
 		TextRun saved = para.format;
@@ -1744,6 +1775,117 @@ final class Extractor {
 		return n;
 	}
 
+	// --- a field with no end ---------------------------------------------------------------------------
+
+	/** In {@link #noEndsIn}'s reading, the {@code w:fldChar}s that began the fields still open; null in any other. */
+	private Deque<Object> pairing;
+	/** The {@code w:fldChar}s beginning a field with no end, by the story's items: found when a story's first field is met. */
+	private Map<List<Object>, Set<Object>> noEnds = new IdentityHashMap<List<Object>, Set<Object>>();
+
+	/**
+	 * Whether the field begun here has no end in its story, as the view leaves it: each end closes the last field still
+	 * open, and what is open where the story ends has none. Such a field is no field: it is not computed, is no link and
+	 * hides nothing, and its code and all that follows are the document's text, as Word reads them (round
+	 * core-ts-field-no-end, 2026-12-30). Read as a field, it took the rest of the story for its code or its result, which
+	 * was then left out.
+	 *
+	 * @since 17.3.10
+	 */
+	private boolean hasNoEnd(FldChar begin, Story story) {
+		return story.items != null && noEnds.computeIfAbsent(story.items, items -> noEndsIn(items, story)).contains(begin);
+	}
+
+	private Set<Object> noEndsIn(List<Object> items, Story story) {
+		Extractor x = new Extractor(this);
+		x.blocks(items, story.prefix, x.new Story(story.kind, story.prefix, story.part), new ArrayList<TextBlock>());
+		Set<Object> open = java.util.Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+		open.addAll(x.pairing);
+		return open;
+	}
+
+	/** The field instructions in no field's code, by the story's items: found when one is met outside the code of a field of the view. */
+	private final Map<List<Object>, Set<Object>> textCode = new IdentityHashMap<List<Object>, Set<Object>>();
+
+	/**
+	 * Whether an instruction is in no field's code in the document as stored, whatever is tracked, which is where Word was
+	 * seen to show one. One left over when the view drops its field's beginning (a field deleted in part) is not text:
+	 * nobody has measured that.
+	 */
+	private boolean noFieldsCode(Object instr, Story story) {
+		return story.items != null && textCode.computeIfAbsent(story.items, Extractor::codeInNoField).contains(instr);
+	}
+
+	private static Set<Object> codeInNoField(List<Object> items) {
+		List<Object> met = new ArrayList<Object>();
+		Visitor visitor = new Visitor() {
+			@Override boolean item(Object item) {
+				Object v = unwrap(item);
+				if (v instanceof AlternateContent) {
+					for (Object o : McSelection.select(McPurpose.TEXT, (AlternateContent) v)) if (item(o)) walk(unwrap(o), 0, this);
+					return false;
+				}
+				if (v instanceof FldChar || "instrText".equals(name(item)) || "delInstrText".equals(name(item))) met.add(v);
+				return !(v instanceof CTTxbxContent); // a story of its own
+			}
+		};
+		for (Object o : items) if (visitor.item(o)) walk(unwrap(o), 0, visitor);
+
+		Deque<Object> open = new ArrayDeque<Object>();
+		for (Object v : met) {
+			if (!(v instanceof FldChar)) continue;
+			STFldCharType type = ((FldChar) v).getFldCharType();
+			if (type == STFldCharType.BEGIN) open.push(v);
+			else if (type == STFldCharType.END) open.poll();
+		}
+		Set<Object> unended = java.util.Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+		unended.addAll(open);
+		Set<Object> text = java.util.Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+		Deque<boolean[]> fields = new ArrayDeque<boolean[]>(); // those with an end: in its code
+		int inCode = 0;
+		for (Object v : met) {
+			if (!(v instanceof FldChar)) {
+				if (inCode == 0) text.add(v);
+				continue;
+			}
+			if (unended.contains(v)) continue;
+			STFldCharType type = ((FldChar) v).getFldCharType();
+			if (type == STFldCharType.BEGIN) {
+				fields.push(new boolean[] { true });
+				inCode++;
+			} else if (!fields.isEmpty()) {
+				if (fields.peek()[0]) inCode--;
+				fields.peek()[0] = false;
+				if (type == STFldCharType.END) fields.pop();
+			}
+		}
+		return text;
+	}
+
+	/** A run's item in {@link #noEndsIn}'s reading: its field characters, wherever {@link #runItem} meets them. */
+	private void pair(Object item, Paragraph para, RunState state) {
+		Object v = unwrap(item);
+		if (v instanceof FldChar) {
+			STFldCharType type = ((FldChar) v).getFldCharType();
+			if (type == STFldCharType.BEGIN) pairing.push(v);
+			else if (type == STFldCharType.END) pairing.poll();
+		} else if (v instanceof AlternateContent) {
+			for (Object o : McSelection.select(McPurpose.TEXT, (AlternateContent) v)) pair(o, para, state);
+		} else if (v instanceof CTRuby) {
+			if (((CTRuby) v).getRubyBase() != null) runs(((CTRuby) v).getRubyBase().getEGRubyContent(), para, state);
+		} else if (v instanceof R) {
+			run((R) v, para, state);
+		}
+	}
+
+	/** The items of the story an object is in, or is, found through its parents; null for one in none. */
+	private static List<Object> storyItemsOf(Object v) {
+		for (Object o = v; o != null; o = o instanceof Child ? ((Child) o).getParent() : null) {
+			if (o instanceof Body || o instanceof org.docx4j.wml.Document || o instanceof org.docx4j.wml.Hdr || o instanceof org.docx4j.wml.Ftr
+					|| o instanceof CTFtnEdn || o instanceof Comments.Comment || o instanceof CTTxbxContent) return blockItems(o);
+		}
+		return null;
+	}
+
 	private void runItem(Object item, R r, boolean hidden, Paragraph para, RunState state) {
 		Object v = unwrap(item);
 		String name = name(item);
@@ -1753,6 +1895,9 @@ final class Extractor {
 			STFldCharType type = fc.getFldCharType();
 			Deque<FieldState> fields = para.story.fields;
 			if (type == STFldCharType.BEGIN) {
+				if (hasNoEnd(fc, para.story)) {
+					return; // no field; any open round it has no end either, so its separate, if any, finds none open
+				}
 				FieldState f = new FieldState();
 				f.locked = written(fc, "fldLock");
 				f.ffData = fc.getFfData();
@@ -1766,7 +1911,7 @@ final class Extractor {
 				}
 				fields.push(f);
 			} else if (type == STFldCharType.SEPARATE) {
-				if (!fields.isEmpty()) {
+				if (!fields.isEmpty() && fields.peek().begin != null) { // null: a w:fldSimple's result being read, no field character's
 					FieldState f = fields.peek();
 					f.separated = true;
 					f.hiddenResult = f.instr.toString().trim().regionMatches(true, 0, "SET ", 0, 4) || f.instr.toString().trim().equalsIgnoreCase("SET");
@@ -1785,7 +1930,7 @@ final class Extractor {
 					}
 				}
 			} else if (type == STFldCharType.END) {
-				if (!fields.isEmpty()) {
+				if (!fields.isEmpty() && fields.peek().begin != null) {
 					FieldState f = fields.pop();
 					// a field inside a computed field's cached result is not read, nor recorded
 					if (suppressed(para.story)) return;
@@ -1817,6 +1962,11 @@ final class Extractor {
 			if ("delInstrText".equals(name) && !state.kept && state.revision == null && view == TextView.ACCEPTED) return;
 			String s = v instanceof Text ? ((Text) v).getValue() : null;
 			if (s == null) return;
+			if (!inCode(para.story) && noFieldsCode(v, para.story)) {
+				// Word shows it: the code of one with no end, or in a result (round core-ts-field-no-end)
+				text(para, s, hidden, state);
+				return;
+			}
 			Deque<FieldState> fields = para.story.fields;
 			// after the field's separate it is its stored result (Word writes a nested field's result as w:instrText);
 			// before it, the code, which Word evaluates without its hidden text (measured 2026-10-29, CR-067 section 14.7)
@@ -2186,6 +2336,10 @@ final class Extractor {
 	}
 
 	private void simpleField(CTSimpleField field, Paragraph para, RunState state) {
+		if (pairing != null) {
+			runs(field.getContent(), para, state);
+			return;
+		}
 		if (suppressed(para.story)) return; // inside a computed field's cached result
 		String instr = field.getInstr() == null ? "" : field.getInstr();
 		if (!options.isToc() && isTocField(instr)) {
@@ -2266,6 +2420,7 @@ final class Extractor {
 	 * subset is its runs' text, delimited the same way.
 	 */
 	private void math(Object v, Paragraph para, RunState state) {
+		if (pairing != null) return;
 		boolean display = v instanceof org.docx4j.math.CTOMathPara;
 		boolean savedMath = para.math, savedDisplay = para.displayMath;
 		para.math = true;
@@ -2681,7 +2836,7 @@ final class Extractor {
 	 * here; a part with no record costs nothing.
 	 */
 	private void resolvedAlternateContent(List<Object> items, String prefix, Story story) {
-		if (!(story.part instanceof JaxbXmlPart)) return;
+		if (pairing != null || !(story.part instanceof JaxbXmlPart)) return;
 		recordedParts.add((JaxbXmlPart<?>) story.part);
 		if (items.isEmpty()) return;
 		List<ResolvedAlternateContent> records = ((JaxbXmlPart<?>) story.part).getResolvedAlternateContent();
@@ -2727,7 +2882,7 @@ final class Extractor {
 	 * and nothing is selected (REQ-305).
 	 */
 	private void compareBranches(AlternateContent ac, String address, Part part) {
-		if (!options.isWarnings()) return;
+		if (pairing != null || !options.isWarnings()) return;
 		Object selected = McSelection.selectedBranch(McPurpose.TEXT, ac);
 		if (selected == null) {
 			if (!ac.getChoice().isEmpty()) {

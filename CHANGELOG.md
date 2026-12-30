@@ -82,10 +82,12 @@ Changes in Version 17.3.10
 - The inspector no longer reports `sdt.stored_surface` for a bound date, list or check box that shows its value.
 - In Markdown, neighbouring struck runs share one pair of `~~`, with spaces outside it; marked run by run, the tildes showed. Text struck by its paragraph's style, or by `w:dstrike`, is marked too.
 - In the accepted view, a paragraph in a content control whose mark was deleted has no list label, as after Accept All.
+- A complex field with no `end` no longer hides the rest of its story: it was read as the field's code or its result, and left out. Such a field is no field, as in Word: its code and what follows are text, it is not computed and is no link, and the list numbers (`LISTNUM`, `AUTONUM`) after it are counted.
 
 ### Inspector
 - When its element budget runs out while it reads the styles part, the inspector (`Inspect`) stops PARTIAL and lists what it did not inspect; it reported COMPLETE, having inspected nothing, so a document whose styles part alone was over the budget read as clean.
 - A document with an OLE object or an altChunk whose part is missing from the zip is inspected, not thrown on (`PartContentMissingException`, since 17.3.8): the object is still reported, and a missing chunk is listed as not inspected, so the inspection is partial.
+- The code of a field with no `end`, which Word shows as text, is inspected as text: hidden or white, it had no finding.
 
 ### Tracked changes
 - An emoji (Word's `w16se:symEx`, in a run's `mc:AlternateContent`) is text to `TrackedChanges`: an inserted, deleted or moved emoji's change had empty text, and an untracked emoji between two changes didn't keep them apart. `Texts.symExText` gives a `w16se:symEx`'s character.

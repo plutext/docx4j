@@ -1306,3 +1306,30 @@ view, which leaves it out.
 **Goldens recut** (`GOLDENS.md`): the plain text of the main and structure probes, both sets, and `dpp`'s one; every
 changed line is a label or C03's and C04's `~~`. No Markdown golden changed. The broken-part family's label rows count 1
 by default where they counted 0.
+
+## 13. Addendum: a complex field with no end (built 2026-12-30)
+
+Asked for by Jason through docx4j-core-ts, which found it and whose rule this is (its CR-012 section 36.9). A `begin` whose
+story holds no `end` for it left the field open to the end of the story, so all that followed was its code (never shown),
+or the stored result of a computed field, a SET, a list number or a table of contents left out (not shown either). A
+HYPERLINK made a link of the rest.
+
+- **The rule.** Each `end` closes the last `begin` still open, in one story, over the runs the view reads. What is open where
+  the story ends has no end, and is no field: not computed, no link, no `TextField`, and it hides nothing. What follows its
+  `begin` is text, and so is its code. An `end` tracked as deleted leaves its field without one in the accepted view, and
+  with one in the original.
+- **Measured** (Word 365, round `core-ts-field-no-end`, 2026-12-30: 16 shapes, each twice, all opened silently; PDF, text save
+  and re-save agree). Word drops the field characters and makes the code and the stored result plain text:
+  `before  = 1+1 9 same`. The specification says nothing. docx4j's default reading of the 16 is Word's text save, character
+  for character.
+- A `w:instrText` in the result of a field that has its end is text too (shape 10), unless it is in an outer field's code.
+- **Not measured: tracked changes.** Code is text only where no field of the document as stored has it as its code
+  (`Extractor.noFieldsCode`). A real document deletes a REF in part, and Accept All leaves ` \* MERGEFORMAT ` with no field
+  round it; that is not shown, as before.
+- `Extractor.noEndsIn` pairs the field characters in a reading of the story for them alone, when its first field is met.
+  Content read on its own (`Texts.of(pkg, paragraph)`) is paired over the whole story it is in, found by its parents.
+- `ListNumbers` leaves such a field out: it took the fields after it for nested ones, and counted none.
+- **Inspector:** the code of such a field is text a person sees, so there is no `field.code` for it, nor `field.external`:
+  Word has no field there to follow. It is read as display text, so hidden, white or tiny it has those findings, where it
+  had none. One with an end in some view of the tracked changes is a field there, and reported.
+- Tests: `FieldWithNoEndTest`. Not looked at: HTML and PDF output, and the field merge and refresh code.

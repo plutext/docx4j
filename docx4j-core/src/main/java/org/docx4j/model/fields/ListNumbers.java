@@ -18,9 +18,11 @@
  */
 package org.docx4j.model.fields;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -69,6 +71,9 @@ import org.slf4j.LoggerFactory;
  * separator), AUTONUMLGL the counts of the levels so far joined by periods ({@code \e} drops the last period),
  * AUTONUMOUT the outline form of the count at its level. A paragraph's heading level is its effective outline level,
  * else the number in its style's name ({@code heading 2}) or id ({@code Heading2}).</p>
+ *
+ * <p>A complex field with no end is no field, as the text model has it (17.3.10): it has no number, and the fields after
+ * it are counted; it took them all for its own nested ones.</p>
  *
  * @since 17.3.5 (CR-067 phase 3)
  */
@@ -133,6 +138,7 @@ public final class ListNumbers {
 			log.debug("No property resolver: heading levels by style name only ({})", e.getMessage());
 		}
 		final PropertyResolver resolver = r;
+		final Set<Object> noEnds = noEnds(pkg.getMainDocumentPart().getContent());
 		new TraversalUtil(pkg.getMainDocumentPart().getContent(), new TraversalUtil.CallbackImpl() {
 			int paragraphLevel;
 			int depth;
@@ -158,6 +164,7 @@ public final class ListNumbers {
 				for (Object c : run.getContent()) {
 					Object u = XmlUtils.unwrap(c);
 					if (u instanceof FldChar) {
+						if (noEnds.contains(u)) continue;
 						STFldCharType type = ((FldChar) u).getFldCharType();
 						if (type == STFldCharType.BEGIN) {
 							depth++;
@@ -195,6 +202,34 @@ public final class ListNumbers {
 				return !(u instanceof R) && !(u instanceof CTSimpleField);
 			}
 		});
+	}
+
+	/** The {@code w:fldChar}s that begin a field the story doesn't end: each end closes the last field still open. */
+	private static Set<Object> noEnds(List<Object> content) {
+		final Deque<Object> open = new ArrayDeque<Object>();
+		new TraversalUtil(content, new TraversalUtil.CallbackImpl() {
+			@Override
+			public List<Object> apply(Object o) {
+				Object u = XmlUtils.unwrap(o);
+				if (u instanceof R) for (Object c : ((R) u).getContent()) {
+					Object v = XmlUtils.unwrap(c);
+					if (!(v instanceof FldChar)) continue;
+					STFldCharType type = ((FldChar) v).getFldCharType();
+					if (type == STFldCharType.BEGIN) open.push(v);
+					else if (type == STFldCharType.END) open.poll();
+				}
+				return null;
+			}
+
+			@Override
+			public boolean shouldTraverse(Object o) {
+				Object u = XmlUtils.unwrap(o);
+				return !(u instanceof R) && !(u instanceof CTSimpleField);
+			}
+		});
+		Set<Object> noEnds = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+		noEnds.addAll(open);
+		return noEnds;
 	}
 
 	private void record(Object key, String instr, int paragraphLevel, Object secondKey) {
