@@ -198,6 +198,62 @@ public class FieldWithNoEndTest {
 		return run.replace("<w:r>", "<w:r><w:rPr><w:vanish/></w:rPr>");
 	}
 
+	private static String simple(String instr, String... content) {
+		return "<w:fldSimple w:instr=\"" + instr.replace("\"", "&quot;") + "\">" + String.join("", content) + "</w:fldSimple>";
+	}
+
+	private static List<TextOptions> readings() {
+		return Arrays.asList(new TextOptions(), new TextOptions().toc(false), new TextOptions().toc(true), update(), update().toc(true),
+				new TextOptions().fieldCodes(true), update().fieldCodes(true), new TextOptions().view(TextView.MARKUP));
+	}
+
+	/** An end inside a w:fldSimple closes the field round it, whether the simple field's content is read or not. */
+	@Test public void nothingAfterAnEndInASimpleFieldIsLost() throws Exception {
+		for (String outer : new String[] { "PAGE", "= 4+4", "SEQ y", "TOC \\o", "SET b", "LISTNUM", "SYMBOL 65" }) {
+			for (String inner : new String[] { "TOC \\o", "= 1+2", "SEQ x", "AUTHOR", "SET c", "LISTNUM", "SYMBOL 66" }) {
+				for (String begun : new String[] { BEGIN + code(outer) + SEPARATE + run("9"), BEGIN + code(outer) }) {
+					String body = p(run("before "), begun, simple(inner, run("inner"), END), run(" after")) + p(run("second"));
+					for (TextOptions o : readings()) {
+						String text = text(body, o);
+						assertTrue(outer + " > " + inner + " " + o.toMap() + ": " + text, text.startsWith("before ") && text.endsWith(" after\nsecond\n"));
+					}
+				}
+			}
+		}
+	}
+
+	@Test public void whatASimpleFieldShowsIsUnchangedByIt() throws Exception {
+		String[][] cases = { { "TOC \\o", "", "" }, { "PAGE", "S", "S" }, { "QUOTE \"q\"", "S", "q" } };
+		for (String[] c : cases) {
+			String body = p(run("a "), BEGIN, code("PAGE"), SEPARATE, run("1"), simple(c[0], run("S"), END), run(" b")) + p(run("last"));
+			assertEquals("a 1" + c[1] + " b\nlast\n", text(body, new TextOptions().toc(false)));
+			assertEquals("a 1S b\nlast\n", text(body, new TextOptions().toc(true)));
+			assertEquals("a 1" + c[2] + " b\nlast\n", text(body, update()));
+		}
+	}
+
+	@Test public void oneBegunInASimpleFieldNotReadIsBegunThere() throws Exception {
+		String body = p(run("a "), simple("TOC \\o", run("S"), BEGIN), code("PAGE"), SEPARATE, run("1"), END, run(" b"));
+		assertEquals("a S1 b\n", text(body, new TextOptions().toc(true)));
+		assertEquals("a 1 b\n", text(body, new TextOptions().toc(false)));
+	}
+
+	/** The simple field is in a stored result that isn't read, up to the end in it. */
+	@Test public void whatFollowsTheEndInTheSimpleFieldIsRead() throws Exception {
+		String body = p(BEGIN, code("QUOTE \"q\""), SEPARATE, run("OLD"), simple("PAGE", run("OLD"), END, run(" shown")), run(" b"));
+		assertEquals("q shown b\n", text(body, update()));
+		body = p(run("a"), BEGIN, code("TOC \\o"), SEPARATE, run("OLD"), simple("PAGE", run("OLD"), END, run(" shown")), run(" b"));
+		assertEquals("a shown b\n", text(body, new TextOptions().toc(false)));
+	}
+
+	/** Where nothing in it reaches out of it, a simple field's content is passed over as it was. */
+	@Test public void aWholeFieldInASimpleFieldIsNotRead() throws Exception {
+		String body = p(run("a "), simple("QUOTE \"q\"", run("OLD"), field("PAGE", "OLD")), run(" b"));
+		TextBlock b = Texts.of(MiniDocx.body(body).load(), update()).blocks().get(0);
+		assertEquals("a q b", b.getText());
+		assertEquals(1, b.getFields().size());
+	}
+
 	/** Its code is text a person sees, so there is no code to report; hidden, it is hidden text. */
 	@Test public void toTheInspectorItsCodeIsText() throws Exception {
 		assertEquals(Arrays.asList("field.code:PAGE"), found(p(run("a "), BEGIN, code("DDEAUTO excel x y")) + p(field("PAGE", "1")), "field."));

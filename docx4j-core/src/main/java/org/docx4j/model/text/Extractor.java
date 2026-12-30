@@ -1779,6 +1779,8 @@ final class Extractor {
 
 	/** In {@link #noEndsIn}'s reading, the {@code w:fldChar}s that began the fields still open; null in any other. */
 	private Deque<Object> pairing;
+	/** In that reading, whether an end was met with no field open. */
+	private boolean strayEnd;
 	/** The {@code w:fldChar}s beginning a field with no end, by the story's items: found when a story's first field is met. */
 	private Map<List<Object>, Set<Object>> noEnds = new IdentityHashMap<List<Object>, Set<Object>>();
 
@@ -1867,7 +1869,7 @@ final class Extractor {
 		if (v instanceof FldChar) {
 			STFldCharType type = ((FldChar) v).getFldCharType();
 			if (type == STFldCharType.BEGIN) pairing.push(v);
-			else if (type == STFldCharType.END) pairing.poll();
+			else if (type == STFldCharType.END && pairing.poll() == null) strayEnd = true;
 		} else if (v instanceof AlternateContent) {
 			for (Object o : McSelection.select(McPurpose.TEXT, (AlternateContent) v)) pair(o, para, state);
 		} else if (v instanceof CTRuby) {
@@ -2340,10 +2342,14 @@ final class Extractor {
 			runs(field.getContent(), para, state);
 			return;
 		}
-		if (suppressed(para.story)) return; // inside a computed field's cached result
+		if (suppressed(para.story)) { // inside a computed field's cached result
+			passBy(field.getContent(), para, state, null);
+			return;
+		}
 		String instr = field.getInstr() == null ? "" : field.getInstr();
 		if (!options.isToc() && isTocField(instr)) {
 			para.toc = true; // a table of contents left out (D12): nothing of it is read
+			passBy(field.getContent(), para, state, "");
 			return;
 		}
 		if (options.isFieldCodes() && !inCode(para.story)) addText(para, instr, TextRun.Kind.FIELD_CODE, false, state);
@@ -2353,6 +2359,7 @@ final class Extractor {
 			if (value != null) {
 				text(para, value, false, state);
 				para.block.fields.add(new TextField(instr, value, true));
+				passBy(field.getContent(), para, state, value);
 				return;
 			}
 		}
@@ -2361,12 +2368,14 @@ final class Extractor {
 			String name = FieldInstruction.parse(instr).getName();
 			if (ListNumbers.isListNumber(name)) {
 				para.block.fields.add(new TextField(instr, null));
+				passBy(field.getContent(), para, state, "");
 				return;
 			}
 			String value = cachedModeValue(instr);
 			if (value != null) {
 				text(para, value, false, state);
 				para.block.fields.add(new TextField(instr, value, true));
+				passBy(field.getContent(), para, state, value);
 				return;
 			}
 		}
@@ -2386,6 +2395,25 @@ final class Extractor {
 		if (!hasResult) warn(TextWarning.FIELD_NO_RESULT, para.block.address, null);
 	}
 
+	/**
+	 * A simple field's content that is not read: a table of contents left out, a stored result where one was computed. A
+	 * complex field that begins or ends in it, its other end outside, is still begun or ended there: left open, it hid the
+	 * rest of the story. {@code computed} is what the simple field shows in place of its content; null where it is a
+	 * complex field round it that hides it, and what follows that field's end is read.
+	 *
+	 * @since 17.3.10
+	 */
+	private void passBy(List<Object> content, Paragraph para, RunState state, String computed) {
+		if (content.isEmpty()) return;
+		Extractor x = new Extractor(this);
+		Story story = x.new Story(para.story.kind, para.story.prefix, para.story.part);
+		x.runs(content, x.new Paragraph(new TextBlock(TextBlock.Kind.PARAGRAPH, story.kind, para.address), para.p, para.address, story), state);
+		if (x.pairing.isEmpty() && !x.strayEnd) return;
+		FieldState capture = new FieldState();
+		capture.computed = computed;
+		readInto(capture, content, para, state);
+	}
+
 	/** The runs of a simple field's result, added to the paragraph; their text. */
 	private String resultOf(List<Object> content, Paragraph para, RunState state, String link) {
 		return resultOf(content, para, state, link, false);
@@ -2394,16 +2422,21 @@ final class Extractor {
 	/** As above; {@code hidden}: a result never shown (a SET's), its text not read. */
 	private String resultOf(List<Object> content, Paragraph para, RunState state, String link, boolean hidden) {
 		FieldState capture = new FieldState();
-		capture.separated = true;
 		capture.link = link;
 		capture.hiddenResult = hidden;
+		readInto(capture, content, para, state);
+		return capture.result.toString();
+	}
+
+	/** A simple field's content, read with it open. */
+	private void readInto(FieldState capture, List<Object> content, Paragraph para, RunState state) {
+		capture.separated = true;
 		para.story.fields.addLast(capture);
 		try {
 			runs(content, para, state);
 		} finally {
 			para.story.fields.removeLastOccurrence(capture);
 		}
-		return capture.result.toString();
 	}
 
 	// --- math (REQ-604) ---------------------------------------------------------------------------------

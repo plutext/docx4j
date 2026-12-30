@@ -83,7 +83,7 @@ Changes in Version 17.3.10
 - The inspector no longer reports `sdt.stored_surface` for a bound date, list or check box that shows its value.
 - In Markdown, neighbouring struck runs share one pair of `~~`, with spaces outside it; marked run by run, the tildes showed. Text struck by its paragraph's style, or by `w:dstrike`, is marked too.
 - In the accepted view, a paragraph in a content control whose mark was deleted has no list label, as after Accept All.
-- A complex field with no `end` no longer hides the rest of its story: it was read as the field's code or its result, and left out. Such a field is no field, as in Word: its code and what follows are text, it is not computed and is no link, and the list numbers (`LISTNUM`, `AUTONUM`) after it are counted.
+- A complex field with no `end` no longer hides the rest of its story: it was read as the field's code or its result, and left out. Such a field is no field, as in Word: its code and what follows are text, it is not computed and is no link, and the list numbers (`LISTNUM`, `AUTONUM`) after it are counted. One whose `end` is inside a `w:fldSimple` ends there, and no longer hides what follows, where the simple field's content is not read (a table of contents left out, a computed result).
 
 ### Inspector
 - When its element budget runs out while it reads the styles part, the inspector (`Inspect`) stops PARTIAL and lists what it did not inspect; it reported COMPLETE, having inspected nothing, so a document whose styles part alone was over the budget read as clean.

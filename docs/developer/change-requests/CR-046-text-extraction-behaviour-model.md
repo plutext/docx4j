@@ -1332,4 +1332,11 @@ HYPERLINK made a link of the rest.
 - **Inspector:** the code of such a field is text a person sees, so there is no `field.code` for it, nor `field.external`:
   Word has no field there to follow. It is read as display text, so hidden, white or tiny it has those findings, where it
   had none. One with an end in some view of the tracked changes is a field there, and reported.
+- **An `end` inside a `w:fldSimple`** (2026-12-31, found by docx4j-python, whose rule this is: its CR-011 section 20.3). A
+  simple field's content isn't read where it is a table of contents left out, where its result was computed, or inside a
+  field so hidden. An `end` there was never met, though the pairing had counted it, and the field it closes hid the rest
+  of the story. Such content is passed over for its field characters (`Extractor.passBy`), only where a field begins or
+  ends in it with its other end outside. What follows the `end` of a field that hid the simple field is read. None of
+  3,132 real documents has the shape, and Word was not asked. `ListNumbers` doesn't look in a simple field, so a LISTNUM
+  ended in one has no number.
 - Tests: `FieldWithNoEndTest`. Not looked at: HTML and PDF output, and the field merge and refresh code.
