@@ -100,7 +100,7 @@ public final class ResolvedView {
 	private ResolvedView(WordprocessingMLPackage pkg, boolean accepted) {
 		this.accepted = accepted;
 		this.pkg = pkg;
-		List<TrackedChange> changes = new Lister(pkg, false).list();
+		List<TrackedChange> changes = new Lister(pkg, false, accepted).list();
 		// moves first, story by story, in Resolver's order: their outcome depends on it
 		Map<Story, List<TrackedChange>> moves = new LinkedHashMap<Story, List<TrackedChange>>();
 		for (TrackedChange change : changes) collectMoves(change, moves);

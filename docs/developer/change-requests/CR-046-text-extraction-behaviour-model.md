@@ -1340,3 +1340,19 @@ HYPERLINK made a link of the rest.
   3,132 real documents has the shape, and Word was not asked. `ListNumbers` doesn't look in a simple field, so a LISTNUM
   ended in one has no number.
 - Tests: `FieldWithNoEndTest`. Not looked at: HTML and PDF output, and the field merge and refresh code.
+
+## 14. Addendum: what is tracked inside an inserted field, in the views (built 2026-12-31)
+
+Found by docx4j-python (its CR-011 section 21). Word's form of a field inserted under tracking, a `w:ins` round its
+instruction, its result plain and a `w:ins` round its end, is one listed change, and `acceptAll` finds what is tracked
+inside it by listing again. `ResolvedView` was made from one listing, so against REQ-406 the accepted view showed text
+deleted or moved from inside such a field (in its `w:ins` pieces, in an equation or a text box in its result), and the
+original view an equation's inserted text.
+
+- **The fix.** `Lister` takes `after`, which only `ResolvedView` passes: at an inserted field it lists too what is left once
+  the field is accepted or rejected (`leftOfField`), over the list as the resolver leaves it. The public listing, its counts
+  and `acceptAll`/`rejectAll` are as they were.
+- Tests: `InsertedFieldViewTest`, each case against its resolved copy.
+- **Real documents:** of 12,947, 103 have tracked changes; none has this shape. In three a view differs from the resolved
+  copy for other reasons, before and after: the leftover ` \* MERGEFORMAT ` of section 13, and blank paragraphs in two
+  original views, not looked into.

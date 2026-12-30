@@ -105,10 +105,21 @@ final class Lister {
 	 * the {@code mc:Choice}'s as twins; false for acceptAll's, where every branch's are listed.
 	 */
 	private final boolean attachTwins;
+	/**
+	 * For {@link ResolvedView}, which plans a resolution without making it: list too the changes that show only once
+	 * an inserted field is accepted (true) or rejected (false), which acceptAll and rejectAll find by listing again.
+	 * Null, for everyone else: the field is one change, whatever is in it.
+	 */
+	private final Boolean after;
 
 	Lister(WordprocessingMLPackage pkg, boolean attachTwins) {
+		this(pkg, attachTwins, null);
+	}
+
+	Lister(WordprocessingMLPackage pkg, boolean attachTwins, Boolean after) {
 		this.pkg = pkg;
 		this.attachTwins = attachTwins;
+		this.after = after;
 	}
 
 	/** Every change, story by story: main document, footnotes, endnotes, comments, headers and footers. */
@@ -623,8 +634,12 @@ final class Lister {
 	}
 
 	private void runLevel(Para para, List<Object> items, List<Object> out, Ctx ctx) {
-		if (items == null) return;
-		for (int i = 0; i < items.size(); i++) {
+		if (items != null) runLevel(para, items, 0, items.size(), out, ctx);
+	}
+
+	/** The changes among {@code items} from {@code from} to {@code to} (exclusive). */
+	private void runLevel(Para para, List<Object> items, int from, int to, List<Object> out, Ctx ctx) {
+		for (int i = from; i < to; i++) {
 			Object item = items.get(i);
 			Object v = Trees.unwrap(item);
 			// an inline control or custom XML element that is itself an insertion: a piece, then what is in it
@@ -639,7 +654,9 @@ final class Lister {
 			TrackedChange field = insertedFieldAt(items, i, para, ctx);
 			if (field != null) {
 				out.add(field);
-				i += ((FieldT) field.target).span.size() - 1;
+				List<Object> span = ((FieldT) field.target).span;
+				if (after != null) leftOfField(para, items, i, span, out, ctx);
+				i += span.size() - 1;
 				continue;
 			}
 			if (Trees.revisionOf(item) != null) {
@@ -765,6 +782,28 @@ final class Lister {
 			if (Trees.runItems(v) != null) return null;
 		}
 		return null;
+	}
+
+	/**
+	 * The changes that show once the inserted field at {@code i} is resolved. Accepted, its {@code w:ins} pieces are
+	 * unwrapped: a deletion inside one, and what is in its result, a text box or an equation, are changes of their own.
+	 * Rejected, its insertions and runs are gone, and an equation among them stays. Listed over the list as the resolver
+	 * leaves it.
+	 */
+	private void leftOfField(Para para, List<Object> items, int i, List<Object> span, List<Object> out, Ctx ctx) {
+		List<Object> resolved = new ArrayList<Object>(items.subList(0, i));
+		for (Object el : span) {
+			if (Trees.revisionOf(el) == Revision.INS) {
+				List<Object> inner = after ? Trees.runItems(Trees.unwrap(el)) : null;
+				if (inner != null) resolved.addAll(inner);
+			} else if (after || !(Trees.unwrap(el) instanceof R)) {
+				resolved.add(el);
+			}
+		}
+		int to = resolved.size();
+		if (to == i) return;
+		resolved.addAll(items.subList(i + span.size(), items.size()));
+		runLevel(para, resolved, i, to, out, ctx);
 	}
 
 	/** The field characters of an element's runs in order: CLOSED when the field the span opened ends. */
