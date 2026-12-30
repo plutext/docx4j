@@ -44,13 +44,22 @@ public class CompactProbeTest {
 		return resources().resolve(CompactProbeBuilder.DIR);
 	}
 
-	/** The identifier copies these bytes: a rebuild that differs is a new probe, for Word's check again. */
+	/**
+	 * The identifier copies these bytes: a rebuild that differs is a new probe, for Word's check again. A zip entry's time is
+	 * written in the default time zone's offset too, so the files are rebuilt in the zone they were made in.
+	 */
 	@Test public void committedFilesAreTheBuildersBytes() throws Exception {
-		CompactProbeBuilder b = new CompactProbeBuilder(resources());
-		assertArrayEquals(Files.readAllBytes(compact().resolve(CompactProbeBuilder.CONTENT)), b.content());
-		assertArrayEquals(Files.readAllBytes(compact().resolve(CompactProbeBuilder.UPDATE)), b.update());
-		assertEquals(Files.readString(compact().resolve("expected-tokens.tsv"), StandardCharsets.UTF_8).replace("\r\n", "\n"), b.tokens());
-		assertTrue(Files.isRegularFile(compact().resolve(CompactProbeBuilder.PRINTDATE)));
+		java.util.TimeZone before = java.util.TimeZone.getDefault();
+		java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Australia/Sydney"));
+		try {
+			CompactProbeBuilder b = new CompactProbeBuilder(resources());
+			assertArrayEquals(Files.readAllBytes(compact().resolve(CompactProbeBuilder.CONTENT)), b.content());
+			assertArrayEquals(Files.readAllBytes(compact().resolve(CompactProbeBuilder.UPDATE)), b.update());
+			assertEquals(Files.readString(compact().resolve("expected-tokens.tsv"), StandardCharsets.UTF_8).replace("\r\n", "\n"), b.tokens());
+			assertTrue(Files.isRegularFile(compact().resolve(CompactProbeBuilder.PRINTDATE)));
+		} finally {
+			java.util.TimeZone.setDefault(before);
+		}
 	}
 
 	/** Every row passes as on its source fixture; case 36's rows for the HTML reader's other case pend there too
