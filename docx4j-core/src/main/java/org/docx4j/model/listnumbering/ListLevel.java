@@ -333,7 +333,9 @@ public class ListLevel {
             return this.id;
     }
 
-    private BigInteger startValue = BigInteger.ZERO;
+    /** A level with no {@code w:start} counts from 0, as in Word (ECMA-376 17.9.25; round cr033-l).
+     *  It counted from 1 until 17.3.10. */
+    private BigInteger startValue = BigInteger.ONE.negate();
 
     /**
      * Sets the value the count starts from, less one (the instance's
@@ -352,7 +354,8 @@ public class ListLevel {
 
 	/**
      * The value the count starts from, <b>less one</b> ({@code w:start} - 1, since the
-     * first item increments it): 0 for a list starting at 1.
+     * first item increments it): 0 for a list starting at 1, -1 for one starting at 0 or
+     * with no {@code w:start}.
      */
     public BigInteger getStartValue()
     {
@@ -387,8 +390,16 @@ public class ListLevel {
      *  as for {@link #getCurrentValueFormatted(String)}.  @since 17.2.0 */
     public String getCurrentValueFormatted(NumberingState state, String where)
     {
-    	return NumberFormatter.getCurrentValueFormatted(numFmt, customFormat, counter(state).getCurrentValue().intValue(),
+    	int current = counter(state).getCurrentValue().intValue();
+    	if (current == 0 && isLetterOrRoman(numFmt)) return "";
+    	return NumberFormatter.getCurrentValueFormatted(numFmt, customFormat, current,
     			where == null ? null : where + " ilvl " + id);
+    }
+    /** The formats with no numeral for 0, where Word's label has the level's other text only (round cr033-l). */
+    private static boolean isLetterOrRoman(NumberFormat numFmt)
+    {
+    	return numFmt == NumberFormat.UPPER_LETTER || numFmt == NumberFormat.LOWER_LETTER
+    			|| numFmt == NumberFormat.UPPER_ROMAN || numFmt == NumberFormat.LOWER_ROMAN;
     }
     /** The current count at this level in the default state, as a decimal. */
     public String getCurrentValueUnformatted()

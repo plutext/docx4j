@@ -704,6 +704,17 @@ per-read "counter: n" line is gone).  `package-info.java` written.
   main-source files, five test classes and the five `ind/*.xml` fixtures).
   Hash recorded in `.git-blame-ignore-revs`; `.gitattributes` pins the
   package and its test directories to LF.
+- 2026-12-31 (17.3.10): a level with no `w:start` counts from 0, as ECMA-376
+  17.9.25 says and Word does; docx4j counted from 1.  Measured in round cr033-l
+  (Word 16.0.20326.20440, built by docx4j-python, two runs alike): decimal,
+  custom, letters, roman, a second level, and its restart, each the same as
+  with a stated 0.  A `w:lvlOverride/w:lvl` with no `w:start` keeps the abstract
+  level's, and a `w:startOverride` applies, both as docx4j already had them.  A
+  count of 0 in upperLetter, lowerLetter, upperRoman and lowerRoman draws no
+  numeral, only the level's other text; docx4j fell back to decimal.  The other
+  alphabets' 0 isn't measured, and still falls back.  Not followed: Word
+  repairs a `w:start` with no `w:val`, replacing the list.  4 of 3,132 real
+  documents change; Word's PDFs of two of them agree with the new numbers.
 
 ## Risks
 
