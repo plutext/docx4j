@@ -156,6 +156,15 @@ public class FormattingSwitchHelperGeneralTests {
 		doit("MERGEFIELD", triple); doit("DOCPROPERTY", triple);
 	}
 
+	/** Word changes the first letter alone. */
+	@Test
+	public void testStringFirstCapLeavesTheRest() throws TransformerException, Docx4JException {
+		SwitchTestData triple = new SwitchTestData("\\* FirstCap", "report for NASA", "Report for NASA");
+		doit("MERGEFIELD", triple); doit("DOCPROPERTY", triple);
+		triple = new SwitchTestData("\\* FirstCap", "\"mary SMITH\"", "\"Mary SMITH\"");
+		doit("MERGEFIELD", triple); doit("DOCPROPERTY", triple);
+	}
+
 	@Test
 	public void testStringLowerQuote() throws TransformerException, Docx4JException {
 		   SwitchTestData triple = new SwitchTestData("\\* Lower", "\"Mary Smith\"", "\"mary smith\"");

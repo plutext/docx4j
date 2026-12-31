@@ -836,7 +836,7 @@ public class FormattingSwitchHelper {
 			for (int i= 0; i<bits.length; i++) {
 //				System.out.println("'" + bits[i] + "'");
 				if (i>0) sb.append(" ");
-				sb.append(firstCap(bits[i]));
+				sb.append(firstCapRestLower(bits[i]));
 				
 				// TODO: test what Word does with whitespace
 			}
@@ -878,7 +878,15 @@ public class FormattingSwitchHelper {
 		return value;
 	}
 	
+	/** As Word's FirstCap: the first letter, after an opening quote; the rest is left as it is written. */
 	private static String firstCap(String value) {
+
+		if (value == null || value.length()==0) return "";
+		int at = value.length() > 1 && value.startsWith("\"") ? 1 : 0;
+		return value.substring(0, at) + value.substring(at, at + 1).toUpperCase() + value.substring(at + 1);
+	}
+
+	private static String firstCapRestLower(String value) {
 		
 		if (value == null || value.length()==0) {
 			return "";
