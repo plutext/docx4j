@@ -42,7 +42,7 @@ public final class CustomNumberFormats {
 		FORMATS.put("a, ç, ĝ, ...", NumberFormatAlphabet.TURKISH_LOWER);
 		FORMATS.put("A, Ç, Ĝ, ...", NumberFormatAlphabet.TURKISH_UPPER);
 		FORMATS.put("а, й, к, ...", NumberFormatAlphabet.BULGARIAN_LOWER);
-		FORMATS.put("一, 二, 三, ...", new NumberFormatJapaneseCounting());
+		FORMATS.put("一, 二, 三, ...", new NumberFormatJapaneseCounting(null));
 	}
 
 	private CustomNumberFormats() {}

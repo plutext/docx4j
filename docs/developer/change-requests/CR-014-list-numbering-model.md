@@ -712,9 +712,23 @@ per-read "counter: n" line is gone).  `package-info.java` written.
   level's, and a `w:startOverride` applies, both as docx4j already had them.  A
   count of 0 in upperLetter, lowerLetter, upperRoman and lowerRoman draws no
   numeral, only the level's other text; docx4j fell back to decimal.  The other
-  alphabets' 0 isn't measured, and still falls back.  Not followed: Word
+  alphabets' 0 wasn't measured then (next entry).  Not followed: Word
   repairs a `w:start` with no `w:val`, replacing the list.  4 of 3,132 real
   documents change; Word's PDFs of two of them agree with the new numbers.
+- 2027-01-01 (17.3.10): a count of 0 in the other formats, and `w:isLgl`'s own
+  number, from the portfolio's round wd116 (the same Word; `zero-formats`, 59
+  formats from 0, and `zero-inherited`; two runs alike).  0 has no numeral in
+  russianLower, russianUpper, hebrew1, hebrew2, arabicAlpha, arabicAbjad,
+  thaiLetters, hindiVowels, hindiConsonants, chicago, and the custom Bulgarian
+  and Turkish alphabets (the Turkish capitals taken to be alike).  It is U+25CB
+  in chineseCounting, U+3007 in chineseCountingThousand and japaneseCounting.
+  `w:isLgl` writes the level's own number in decimal where that is upperLetter
+  (0.0, 0.1, 1.0), as well as those it inherits; decimalZero keeps its own (the
+  built-in Article / Section list).  Its own lowerLetter and roman weren't
+  asked, and keep theirs.  Every line of `zero-inherited` is now Word's but for
+  a space Word's text has in place of a letter's 0.  Not done: the 29 formats
+  docx4j has no formatter for (hebrew2, aiueo, ganada, ideographDigital, ...)
+  count in decimal, and Word's `w:start w:val="-1"` has no label.
 
 ## Risks
 

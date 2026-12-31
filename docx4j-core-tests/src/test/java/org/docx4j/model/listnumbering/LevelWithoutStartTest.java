@@ -30,7 +30,7 @@ import org.junit.Test;
 
 /**
  * A level with no {@code w:start} counts from 0, and a 0 in letters or roman has no numeral: every
- * expected label is Word 365's (round cr033-l, 2026-12-31).
+ * expected label is Word 365's (round cr033-l, 2026-12-31; the other formats and w:isLgl, round wd116, the same day).
  */
 public class LevelWithoutStartTest {
 
@@ -82,6 +82,52 @@ public class LevelWithoutStartTest {
 			assertEquals(". I.", labels(lvl(0, "upperRoman", "%1.", start), "", 0, 0));
 			assertEquals(". i.", labels(lvl(0, "lowerRoman", "%1.", start), "", 0, 0));
 		}
+	}
+
+	@Test
+	public void otherAlphabetsHaveNoZero() throws Exception {
+		assertEquals(". \u0430. \u0431.", labels(lvl(0, "russianLower", "%1.", 0), "", 0, 0, 0));
+		assertEquals(". \u0410. \u0411.", labels(lvl(0, "russianUpper", "%1.", 0), "", 0, 0, 0));
+		assertEquals(". \u05d0. \u05d1.", labels(lvl(0, "hebrew1", "%1.", 0), "", 0, 0, 0));
+		assertEquals(". \u0e01. \u0e02.", labels(lvl(0, "thaiLetters", "%1.", 0), "", 0, 0, 0));
+		assertEquals(". *. \u2020.", labels(lvl(0, "chicago", "%1.", 0), "", 0, 0, 0));
+		// Word's 1 differs in these (no formatter, or a joiner beside the letter); its 0 doesn't
+		for (String fmt : new String[] { "arabicAlpha", "arabicAbjad", "hebrew2", "hindiVowels", "hindiConsonants" }) {
+			assertEquals(fmt, ".", labels(lvl(0, fmt, "%1.", 0), "", 0));
+		}
+		assertEquals("a deeper level's label", ". .1. \u0410. \u0410.1.",
+				labels(lvl(0, "russianUpper", "%1.", 0) + lvl(1, "decimal", "%1.%2.", 1), "", 0, 1, 0, 1));
+	}
+
+	@Test
+	public void customAlphabetsHaveNoZero() throws Exception {
+		assertEquals(". \u0430. \u0431.", labels(custom("\u0430, \u0439, \u043a, ..."), "", 0, 0, 0));
+		assertEquals(". a. b.", labels(custom("a, \u00e7, \u011d, ..."), "", 0, 0, 0));
+	}
+
+	private static String custom(String format) {
+		return lvl(0, "custom", "%1.", 0).replace("w:val='custom'", "w:val='custom' w:format='" + format + "'");
+	}
+
+	@Test
+	public void eastAsianZeros() throws Exception {
+		assertEquals("\u25cb. \u4e00.", labels(lvl(0, "chineseCounting", "%1.", 0), "", 0, 0));
+		assertEquals("\u3007. \u4e00.", labels(lvl(0, "chineseCountingThousand", "%1.", 0), "", 0, 0));
+		assertEquals("\u3007. \u4e00.", labels(lvl(0, "japaneseCounting", "%1.", 0), "", 0, 0));
+	}
+
+	private static String legal(String numFmt0, String numFmt1, int start) {
+		return lvl(0, numFmt0, "%1.", start) + lvl(1, numFmt1, "%1.%2.", start).replace("<w:lvlText", "<w:isLgl/><w:lvlText");
+	}
+
+	@Test
+	public void legalNumbering() throws Exception {
+		// its own capital letter is decimal too, a 0 included
+		assertEquals(". 0.0. 0.1. A. 1.0.", labels(legal("upperLetter", "upperLetter", 0), "", 0, 1, 1, 0, 1));
+		assertEquals("A. 1.1. 1.2.", labels(legal("upperLetter", "upperLetter", 1), "", 0, 1, 1));
+		assertEquals("without it", "A. A.A. A.B.", labels(legal("upperLetter", "upperLetter", 1).replace("<w:isLgl/>", ""), "", 0, 1, 1));
+		// the built-in Article / Section list
+		assertEquals("I. 1.01. 1.02.", labels(legal("upperRoman", "decimalZero", 1), "", 0, 1, 1));
 	}
 
 	@Test

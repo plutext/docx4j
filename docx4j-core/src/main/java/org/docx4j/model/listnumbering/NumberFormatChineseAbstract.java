@@ -5,11 +5,13 @@ public class NumberFormatChineseAbstract extends LabelFormatter {
     String[] CHINESE_NUMBER_CHARACTERS;
     String[] CHINESE_NUMBER_UNITS;
     String[] CHINESE_NUMBER_BIG_UNITS;
+    /** The label for 0, where it isn't the first of the characters. */
+    String zero;
 
     @Override
     public String format(int in) {
         if (in == 0) {
-            return CHINESE_NUMBER_CHARACTERS[0];
+            return zero != null ? zero : CHINESE_NUMBER_CHARACTERS[0];
         }
 
         StringBuilder chineseStr = new StringBuilder();

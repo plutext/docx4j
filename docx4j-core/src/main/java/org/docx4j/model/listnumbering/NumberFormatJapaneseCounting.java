@@ -21,14 +21,22 @@ package org.docx4j.model.listnumbering;
 /**
  * {@code w:numFmt japaneseCounting}, and Word's custom format {@code 一, 二, 三, ...}, which it numbers alike: 十 (10), 十一, 二十,
  * 百 (100), 千 (1000), 一万 (10000); a one is written before 万, and before 千 only after 万 (11000 is 一万一千).
- * No zeros (measured to 32766, CR-088).
+ * No zeros within a number (measured to 32766, CR-088).
  */
 class NumberFormatJapaneseCounting extends LabelFormatter {
 
 	private static final String DIGITS = "一二三四五六七八九";
 
+	/** The label for 0, or null for none. */
+	private final String zero;
+
+	NumberFormatJapaneseCounting(String zero) {
+		this.zero = zero;
+	}
+
 	@Override
 	public String format(int in) {
+		if (in == 0 && zero != null) return zero;
 		if (in < 1 || in > 99999) {
 			throw new NumberFormatException("No Japanese counting label for " + in);
 		}

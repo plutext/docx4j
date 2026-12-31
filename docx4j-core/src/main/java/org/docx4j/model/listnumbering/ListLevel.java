@@ -84,6 +84,9 @@
 package org.docx4j.model.listnumbering;
 
 import java.math.BigInteger;
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -391,15 +394,22 @@ public class ListLevel {
     public String getCurrentValueFormatted(NumberingState state, String where)
     {
     	int current = counter(state).getCurrentValue().intValue();
-    	if (current == 0 && isLetterOrRoman(numFmt)) return "";
+    	if (current == 0 && hasNoZero()) return "";
     	return NumberFormatter.getCurrentValueFormatted(numFmt, customFormat, current,
     			where == null ? null : where + " ilvl " + id);
     }
-    /** The formats with no numeral for 0, where Word's label has the level's other text only (round cr033-l). */
-    private static boolean isLetterOrRoman(NumberFormat numFmt)
+    /** The formats with no numeral for 0, where Word's label has the level's other text only (rounds cr033-l
+     *  and wd116).  docx4j has no formatter for some of them, and counts from 1 in decimal there. */
+    private static final Set<NumberFormat> NO_ZERO = Collections.unmodifiableSet(EnumSet.of(
+    		NumberFormat.UPPER_LETTER, NumberFormat.LOWER_LETTER, NumberFormat.UPPER_ROMAN, NumberFormat.LOWER_ROMAN,
+    		NumberFormat.RUSSIAN_LOWER, NumberFormat.RUSSIAN_UPPER, NumberFormat.HEBREW_1, NumberFormat.HEBREW_2,
+    		NumberFormat.ARABIC_ALPHA, NumberFormat.ARABIC_ABJAD, NumberFormat.THAI_LETTERS, NumberFormat.HINDI_VOWELS,
+    		NumberFormat.HINDI_CONSONANTS, NumberFormat.CHICAGO));
+
+    private boolean hasNoZero()
     {
-    	return numFmt == NumberFormat.UPPER_LETTER || numFmt == NumberFormat.LOWER_LETTER
-    			|| numFmt == NumberFormat.UPPER_ROMAN || numFmt == NumberFormat.LOWER_ROMAN;
+    	return numFmt == NumberFormat.CUSTOM ? CustomNumberFormats.get(customFormat) instanceof NumberFormatAlphabet
+    			: numFmt != null && NO_ZERO.contains(numFmt);
     }
     /** The current count at this level in the default state, as a decimal. */
     public String getCurrentValueUnformatted()

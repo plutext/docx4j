@@ -96,7 +96,10 @@ public class LabelFormatterTest {
 		// Word's labels, round cr088-w4
 		{ JAPANESE_COUNTING, 1, "\u4e00" }, { JAPANESE_COUNTING, 10, "\u5341" }, { JAPANESE_COUNTING, 21, "\u4e8c\u5341\u4e00" },
 		{ JAPANESE_COUNTING, 101, "\u767e\u4e00" }, { JAPANESE_COUNTING, 1000, "\u5343" },
-		{ JAPANESE_COUNTING, 11000, "\u4e00\u4e07\u4e00\u5343" }, { JAPANESE_COUNTING, 0, "0" },
+		{ JAPANESE_COUNTING, 11000, "\u4e00\u4e07\u4e00\u5343" }, { JAPANESE_COUNTING, 0, "\u3007" },
+		// a 0, round wd116
+		{ CHINESE_COUNTING, 0, "\u25cb" }, { CHINESE_COUNTING_THOUSAND, 0, "\u3007" }, { CHINESE_LEGAL_SIMPLIFIED, 0, "\u96f6" },
+		{ CHINESE_COUNTING, 10002, "\u4e00\u4e07\u4e8c" },
 
 		// no formatter registered: the decimal label
 		{ JAPANESE_LEGAL, 7, "7" }, { KOREAN_DIGITAL, 3, "3" },

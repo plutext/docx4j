@@ -47,7 +47,7 @@ Changes in Version 17.3.10
   - a numbered or bulleted paragraph starts with its label, as on the page: `4.2<tab>Payment`; a bullet that is one only in its font (Symbol, Wingdings) is `•`. In Markdown a numbered heading has its number, `## 4.2 Payment`, and so has a numbered or bulleted paragraph in a table. `TextBlock.getText()` is unchanged, without the label (`getListLabel()`).
   - text struck through by hand is between `~~`, in every view: a struck 1.316 beside 1.335 is `~~1.316~~1.335`, where it was `1.3161.335`. `TextRun.isStruck()` says so.
   - For 17.3.9's text: `new TextOptions().listLabels(false).struck(TextOptions.Struck.ASIS)`, or `list_labels: false` and `struck: asis` by name.
-- **A list level with no `w:start` counts from 0, as in Word**, in text, PDF and HTML output; it counted from 1. Word leaves the element out when it saves a level that starts at 0, so such a list was numbered one too high. If your code builds a `Lvl` and expects 1, give it a `w:start` of 1. Where a count is 0, a level in letters or roman numerals has no numeral (`.`, not `0.`).
+- **A list level with no `w:start` counts from 0, as in Word**, in text, PDF and HTML output; it counted from 1. Word leaves the element out when it saves a level that starts at 0, so such a list was numbered one too high. If your code builds a `Lvl` and expects 1, give it a `w:start` of 1. Where a count is 0, a level in letters (Latin, Russian, Hebrew, Arabic, Thai or Hindi), roman numerals or `chicago` symbols has no numeral (`.`, not `0.`).
 - docx4j-export-fo depends on docx4j-export-fo-fonts-theme2023 (4.2 MB), which was optional: Aptos, the font of Word 365's theme and of `createPackage()`'s documents, is drawn in Akasia, its metric clone, where it fell back to Carlito and could break lines elsewhere. Exclude the jar if your documents don't use Aptos.
 
 ### OpenDoPE
@@ -120,6 +120,8 @@ Changes in Version 17.3.10
 - A list's custom number format (`w:numFmt w:val="custom"` with its `w:format`, which Word writes in an `mc:AlternateContent`) is kept through a read and a save, and numbered as Word numbers it: `001, 002, 003, ...` and the other zero-padded ones, Greek numerals (`α, β, γ, ...`), the Turkish and Bulgarian alphabets, and `一, 二, 三, ...`. The list was numbered, and saved, in plain decimal. Word doesn't know any other custom format, and draws it in decimal; so does docx4j, reporting `numbering.custom_format`. `bahtText` and `dollarText` are kept too (CR-088).
   - API: `Lvl.getNumFmt()` is null for a level in Word's form, where it was the Fallback's decimal; `ListLevel.numFmt(lvl)` gives the one Word reads. To set another format on such a level, clear the other: `lvl.setAlternateContent(null)`.
 - A list in the `japaneseCounting` format is numbered 一, 二, 三, ... as in Word; it was 1, 2, 3.
+- A list's 0 in `japaneseCounting` and `chineseCountingThousand` is 〇, and in `chineseCounting` ○, as in Word.
+- Legal style numbering (`w:isLgl`) writes a level's own number in decimal where the level is in capital letters, as Word does: 1.1, not 1.A.
 
 ### CSS lengths (`org.docx4j.model.properties`, as docx4j-ImportXHTML uses them)
 - Every length property reads in, cm, mm, pt, pc and px, exactly. em is 12pt and ex 6pt outside `font-size`, rem the document's default size; `font-size` in % is of that size too (CR-102).
