@@ -252,3 +252,16 @@ Asked in docx4j-76 on 2026-12-22, after round ks3 (Jason's answers quoted):
   - KnownStyles.xml: git blob 41056aa4c02484aa, sha256 b4b4a9b79ceac26f.
   - styles.xml: git blob ba2619c6a17f3ea9, sha256 512c583ce1872155.
   - KnownNumbering.xml: git blob fd358086f9ce95ab, sha256 6184cc3ce8a2bf9e.
+
+## A table style where the document has no Normal Table (1 January 2027)
+
+Word 365's table styles take their cell margins from Normal Table, and `activateStyle("TableGrid")` added that too where a
+document had none. Word then gives its 108 twips to every table naming no style, where they had been 10 (so in 17.3.9). Of
+1,672 real documents with tables, 31 have no Normal Table. Such a document now gets the table style alone, based on
+nothing, with Normal Table's indent and cell margins as its own where it states none; so too a caller's own table style based
+on Normal Table (`PropertyResolver.standsWithoutNormalTable`). Both halves were measured: docx4j-python's round `cr047-c` (a
+Table Grid stating its margins keeps them, and one stating none has none) and CR-085's `wps04` (a table with no style, beside
+another table style, has 10).
+
+Left: a package with no styles part gets docx4j's default one, Normal Table included, as before.
+Test: `ActivateTableStyleTest`.

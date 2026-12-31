@@ -70,6 +70,9 @@ Changes in Version 17.3.10
 ### Comments
 - New `CommentRemover.removeAll(pkg)` (`org.docx4j.model.revisions`) removes all of a document's comments: the markers in the text, the comments parts, and the tasks assigned in them, in the glossary document too. The `CommentsDeleter` sample now calls it; it had removed the markers only, so every comment's text and author stayed in the file (CR-104).
 
+### Styles
+- Adding a table style (`PropertyResolver.activateStyle("TableGrid")`) to a document which has no Normal Table no longer adds that too, which made Word give every table with no style cell margins of 108 twips, where they had been 10. The added style has the margins itself.
+
 ### Reading documents
 - An equation's run holding a deletion inside an insertion (Word's `<m:r><w:ins><w:del>`, inserted math another author deleted) keeps the deletion and its text: loading lost both. Accept All and Reject All remove it, each of the two changes resolves on its own, and no view of the text has it.
 - An equation structure one author inserted and another deleted (its `m:ctrlPr`'s `w:ins` holding a `w:del`, which Word writes) keeps the deletion: loading lost it, and the structure read as inserted. It is drawn deleted, in the deleter's colour, Accept All and Reject All remove it, each change resolves on its own, and no view of the text has it. `CT_RPrChange` takes the optional `w:del`.

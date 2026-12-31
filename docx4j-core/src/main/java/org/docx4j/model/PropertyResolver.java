@@ -1876,7 +1876,7 @@ public class PropertyResolver {
 
     	// what it is based on and linked to, by the ids they have here (added first, so that a style and its linked
     	// one, which name each other, end)
-    	if (s.getBasedOn()!=null) {
+    	if (!standsWithoutNormalTable(s) && s.getBasedOn()!=null) {
     		String basedOn = knownStyleInDocument(s.getBasedOn().getVal()); // KnownStyles.xml has no cycles
     		if (basedOn!=null) s.getBasedOn().setVal(basedOn);
     	}
@@ -1894,6 +1894,28 @@ public class PropertyResolver {
     		if (next!=null) s.getNext().setVal(next.getStyleId());
     	}
     	return id;
+    }
+
+    /**
+     * A table style based on Normal Table, added to a document which has none, is based on nothing, and has Normal
+     * Table's indent and cell margins as its own where it states none.  With Normal Table added too, Word gives its
+     * cell margins of 108 twips to every table in the document which names no style, where they had been 10; and with
+     * neither, the style's own tables have none (docx4j-python's round cr047-c, grid and grid365).
+     *
+     * @return whether the style was one of those
+     */
+    private boolean standsWithoutNormalTable(Style s) {
+
+    	if (!"table".equals(type(s)) || s.getBasedOn()==null) return false;
+    	Style normalTable = StyleDefinitionsPart.getKnownStyles().get(s.getBasedOn().getVal());
+    	if (normalTable==null || !isBuiltInNormalTable(normalTable) || normalTable.getTblPr()==null
+    			|| documentsOwn(normalTable)!=null) return false;
+    	s.setBasedOn(null);
+    	if (s.getTblPr()==null) s.setTblPr(Context.getWmlObjectFactory().createCTTblPrBase());
+    	CTTblPrBase from = normalTable.getTblPr(), to = s.getTblPr();
+    	if (to.getTblInd()==null) to.setTblInd(XmlUtils.deepCopy(from.getTblInd()));
+    	if (to.getTblCellMar()==null) to.setTblCellMar(XmlUtils.deepCopy(from.getTblCellMar()));
+    	return true;
     }
 
     /**
@@ -2046,7 +2068,7 @@ public class PropertyResolver {
     	// These are ids: one the document has is that style's, else a known style's, which the document may have under
     	// another id
     	boolean result = true;
-    	if (s.getBasedOn()!=null && getLiveStyle(s.getBasedOn().getVal())==null) {
+    	if (s.getBasedOn()!=null && getLiveStyle(s.getBasedOn().getVal())==null && !standsWithoutNormalTable(s)) {
     		String basedOn = knownStyleInDocument(s.getBasedOn().getVal());
     		if (basedOn==null) result = false;
     		else s.getBasedOn().setVal(basedOn);
