@@ -163,6 +163,11 @@ public final class TrackedChanges {
 		for (int round = 0; round < 20 && stalled < 2; round++) {
 			List<TrackedChange> changes = new Lister(pkg, false).list();
 			int matched = 0;
+			if (accept) {
+				for (int i = changes.size() - 1; i >= 0; i--) {
+					for (TrackedChange piece : matching(changes.get(i), filter, range)) Resolver.fieldsOverParagraphs(piece, removals);
+				}
+			}
 			for (int i = changes.size() - 1; i >= 0; i--) {
 				TrackedChange change = changes.get(i);
 				List<TrackedChange> pieces = matching(change, filter, range);

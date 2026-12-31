@@ -960,9 +960,23 @@ Reject All keeps the field in each, as docx4j did.
 - **The rule** (`PartlyDeletedField`): accepting a `w:del` that holds a complex field's begin or end takes the rest of that
   field, where something in it isn't deleted. One change accepted on its own, or by a filter, does so too. A field deleted
   whole resolves as before. The listing and its counts are as they were.
-- **A field over several paragraphs** was not measured. Of one whose begin and end are both deleted, only the code goes;
-  what is not deleted of its result stays. One of 103 real documents with tracked changes has that shape: its leftover
-  ` \* MERGEFORMAT ` is gone. With only one of its marks deleted, such a field is left as it was.
+- **A field over several paragraphs** of one list (a body, a cell, a control, a text box) goes whole too, and what is either
+  side of it becomes one paragraph (rounds `cr043-mp1`, `REF`, and `cr043-mf1`, `MERGEFIELD`; 12 files, each accepted and
+  rejected). So Word does with the begin alone deleted, the end alone, or both; with the marks between tracked or not; over
+  three paragraphs. The paragraph has the last one's properties, as after any join (measured on its alignment). Such
+  fields are taken out before a pass's other changes, as a deleted mark in one is judged by what is next to it. One
+  deleted whole but for its paragraph marks joins as well (inferred: Word's files had something undeleted in each).
+  A first version, never released, took only its code.
+  Round `core-ts-field-spans` (docx4j-core-ts's, 30 files): a section break, a table or a control inside the field goes with
+  it; within one cell, control or text box the rule is the same; with nothing either side an empty last paragraph stays; a
+  contents table with only its last end deleted loses its entries. docx4j equals Word on all of those, accepted and
+  rejected.
+- **Left for later: a field whose ends are in different containers.** Word leaves the text either side in the paragraph the
+  end is in, wherever that is: cell to cell leaves one cell, a cell to the body after it drops the table, the body into a cell leaves
+  the text in the cell, a control to the body after it leaves the control as a run-level one round what stood before the field. docx4j takes such a field's code only, and only
+  with both ends deleted (8 of that round's Accept Alls differ; Reject All is right). Those tables had one row, of one cell or two, so
+  what becomes of other rows and cells is not measured. Word refuses to open a field from the
+  body into a control, or one ending in a link or run-level control.
 - **Views:** the accepted view leaves the field out, and markup marks its result deleted (CR-046 section 15).
 - Not measured: `separate` alone; a begin or end alone inserted, or moved.
 

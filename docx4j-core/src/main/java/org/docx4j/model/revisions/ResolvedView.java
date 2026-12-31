@@ -416,6 +416,8 @@ public final class ResolvedView {
 			for (PartlyDeletedField field : t.fields) {
 				removed.addAll(field.undeleted());
 				removed.addAll(field.undeletedRuns());
+				for (Object block : field.blocksInside()) removed.add(Trees.unwrap(block));
+				marksGone.addAll(field.joined());
 			}
 		}
 	}

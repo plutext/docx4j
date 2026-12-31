@@ -85,6 +85,23 @@ final class Resolver {
 		new Resolver.Op(change, removals).run(accept);
 	}
 
+	/**
+	 * Before the changes to be accepted are, the fields over several paragraphs that go with them: a paragraph mark in or
+	 * beside one is judged by what is next to it once the field, and any table in it, has gone.
+	 */
+	static void fieldsOverParagraphs(TrackedChange change, Removals removals) {
+		TrackedChange.Target t = change.target;
+		if (t instanceof GroupT) {
+			for (int i = ((GroupT) t).pieces.size() - 1; i >= 0; i--) fieldsOverParagraphs(((GroupT) t).pieces.get(i), removals);
+		} else if (t instanceof RowT && ((RowT) t).ins) {
+			for (int i = ((RowT) t).inner.size() - 1; i >= 0; i--) fieldsOverParagraphs(((RowT) t).inner.get(i), removals);
+		} else if (t instanceof RunT && ((RunT) t).revision == Revision.DEL) {
+			for (PartlyDeletedField field : ((RunT) t).fields) {
+				if (field.isOverParagraphs()) field.remove(new Resolver.Op(change, removals), ((RunT) t).value);
+			}
+		}
+	}
+
 	/** One resolution: the change, and where what it removes is recorded. */
 	static final class Op {
 		final TrackedChange change;

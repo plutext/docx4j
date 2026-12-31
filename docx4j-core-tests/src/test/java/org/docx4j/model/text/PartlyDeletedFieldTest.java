@@ -146,21 +146,77 @@ public class PartlyDeletedFieldTest {
 		assertTrue(xml, xml.contains("<w:ins ") && !xml.contains("instrText") && !xml.contains("Table 1"));
 	}
 
-	/** A field over two paragraphs (a real document's): its code goes, and what is not deleted of its result stays. */
-	@Test public void ofAFieldOverTwoParagraphsOnlyTheCodeGoes() throws Exception {
-		String field = del(B, dcode(" REF tab1 ")) + code("\\* MERGEFORMAT ") + del(S) + "</w:p><w:p>" + del(dt("Table ")) + t("kept ") + del(E);
-		WordprocessingMLPackage pkg = load(field);
+	private static final String CENTRE = "<w:pPr><w:jc w:val=\"center\"/></w:pPr>", RIGHT = "<w:pPr><w:jc w:val=\"right\"/></w:pPr>";
+
+	/** Accepted: one paragraph, right-aligned, with nothing of the field; each view reads as its resolved copy. */
+	private static void goesOver(String body) throws Exception {
+		body = "<w:p>" + CENTRE + t("to ") + body + t("and") + "</w:p><w:p>" + t("last") + "</w:p>";
+		WordprocessingMLPackage pkg = MiniDocx.body(body).load();
+		assertEquals("to and\nlast\n", PlainText.of(Texts.of(pkg, TextOptions.of(TextView.ACCEPTED))));
+		String original = PlainText.of(Texts.of(pkg, TextOptions.of(TextView.ORIGINAL)));
 		TrackedChanges.acceptAll(pkg);
-		assertFalse(xml(pkg).contains("instrText"));
-		assertEquals("to \nkept and\nlast\n", PlainText.of(Texts.of(pkg, new TextOptions())));
-		assertEquals("to \nkept and\nlast\n", view(field, TextView.ACCEPTED));
+		String xml = xml(pkg);
+		assertFalse(xml, xml.contains("instrText") || xml.contains("fldChar") || xml.contains("<w:del") || xml.contains("<w:tbl>"));
+		assertTrue(xml, xml.contains("\"right\"") && !xml.contains("\"center\""));
+		assertEquals("to and\nlast\n", PlainText.of(Texts.of(pkg, new TextOptions())));
+		pkg = MiniDocx.body(body).load();
+		TrackedChanges.rejectAll(pkg);
+		xml = xml(pkg);
+		assertTrue(xml, xml.contains("\"right\"") && xml.contains("\"center\"") && !xml.contains("<w:del"));
+		assertEquals(xml, 4, xml.split("<w:fldChar ").length);
+		assertEquals(original, PlainText.of(Texts.of(pkg, new TextOptions())));
 	}
 
-	/** Not measured, so as it was: the rest of a field over paragraphs, with only its end deleted. */
-	@Test public void aFieldOverTwoParagraphsWithOneMarkDeletedKeepsItsText() throws Exception {
-		String field = B + code(" REF tab1 ") + S + t("one") + "</w:p><w:p>" + t("two ") + del(E);
-		WordprocessingMLPackage pkg = load(field);
+	private static final String NEXT = "</w:p><w:p>" + RIGHT;
+
+	/** Rounds cr043-mp1 and cr043-mf1: over paragraphs the field goes whole too, and what is either side of it is one paragraph. */
+	@Test public void aFieldOverParagraphsGoesWholeAndJoinsWhatIsEitherSide() throws Exception {
+		String code = " MERGEFIELD Name ";
+		goesOver(del(B) + code(code) + S + t("one") + NEXT + t("two") + E); // the begin alone
+		goesOver(B + code(code) + S + t("one") + NEXT + t("two") + del(E)); // the end alone
+		goesOver(del(B, dcode(code), S) + t("one") + "</w:p><w:p>" + t("middle") + NEXT + t("two") + del(E));
+		goesOver(del(B, dcode(code)) + code("\\* MERGEFORMAT ") + del(S, dt("one")) + NEXT + del(dt("two"), E)); // a real document's
+	}
+
+	private static final String TABLE = "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"4000\"/></w:tblGrid><w:tr><w:tc><w:p>" + t("cell") + "</w:p></w:tc></w:tr></w:tbl>";
+	private static final String MARK_DELETED = "<w:pPr><w:rPr><w:del w:id=\"6\" w:author=\"A\" w:date=\"2025-01-02T03:04:00Z\"/></w:rPr></w:pPr>";
+
+	/** Round core-ts-field-spans: a section break, a table or a control inside the field goes with it. */
+	@Test public void whatIsInsideAFieldOverParagraphsGoesWithIt() throws Exception {
+		String open = B + code(" QUOTE \"k\" ") + S + t("one");
+		goesOver(open + "</w:p>" + TABLE + "<w:p>" + RIGHT + t("two") + del(E));
+		goesOver(open + "</w:p><w:sdt><w:sdtContent><w:p>" + t("held") + "</w:p></w:sdtContent></w:sdt><w:p>" + RIGHT + t("two") + del(E));
+		goesOver(open + "</w:p><w:p><w:pPr><w:sectPr/></w:pPr>" + t("section") + NEXT + t("two") + del(E));
+		// a deleted mark before the table is not judged by the table, which goes
+		goesOver(open + "</w:p><w:p>" + MARK_DELETED + del(dt("gone")) + "</w:p>" + TABLE + "<w:p>" + RIGHT + t("two") + del(E));
+		goesOver(open + "</w:p><w:p>" + MARK_DELETED + t("text") + "</w:p>" + TABLE + "<w:p>" + RIGHT + t("two") + del(E));
+	}
+
+	/** The same round: a contents table in its control, only its last end deleted, keeps its heading and one empty paragraph. */
+	@Test public void aContentsTableWithItsEndDeletedLosesItsEntries() throws Exception {
+		String entry = t("first") + B + code(" PAGEREF spot ") + S + t("1") + E;
+		String body = "<w:sdt><w:sdtContent><w:p>" + t("Contents") + "</w:p><w:p>" + B + code(" TOC \\o ") + S + entry + "</w:p><w:p>" + entry + "</w:p><w:p>" + del(E)
+				+ "</w:p></w:sdtContent></w:sdt><w:p>" + t("last") + "</w:p>";
+		WordprocessingMLPackage pkg = MiniDocx.body(body).load();
+		String accepted = PlainText.of(Texts.of(pkg, TextOptions.of(TextView.ACCEPTED)));
 		TrackedChanges.acceptAll(pkg);
-		assertTrue(xml(pkg).contains("one") && xml(pkg).contains("two "));
+		String xml = xml(pkg);
+		assertFalse(xml, xml.contains("first") || xml.contains("fldChar") || xml.contains("instrText"));
+		assertEquals(xml, 4, xml.split("<w:p>|<w:p/>").length); // the heading, the empty one, and the one after
+		assertEquals(PlainText.of(Texts.of(pkg, new TextOptions())), accepted);
+	}
+
+	/** The paragraph mark inside deleted as well: joined once, not twice. */
+	@Test public void aFieldOverParagraphsWithTheMarkBetweenDeleted() throws Exception {
+		String mark = "<w:pPr><w:rPr><w:del w:id=\"5\" w:author=\"A\" w:date=\"2025-01-02T03:04:00Z\"/></w:rPr></w:pPr>";
+		String body = "<w:p>" + mark + t("to ") + del(B, dcode(" REF a "), S, dt("one")) + "</w:p><w:p>" + t("two") + del(E) + t("and") + "</w:p><w:p>" + t("last") + "</w:p>";
+		WordprocessingMLPackage pkg = MiniDocx.body(body).load();
+		assertEquals("to and\nlast\n", PlainText.of(Texts.of(pkg, TextOptions.of(TextView.ACCEPTED))));
+		TrackedChanges.acceptAll(pkg);
+		assertEquals("to and\nlast\n", PlainText.of(Texts.of(pkg, new TextOptions())));
+		// one change at a time, in the document's order
+		pkg = MiniDocx.body(body).load();
+		while (!TrackedChanges.in(pkg).isEmpty()) TrackedChanges.in(pkg).get(0).accept();
+		assertEquals("to and\nlast\n", PlainText.of(Texts.of(pkg, new TextOptions())));
 	}
 }
