@@ -156,6 +156,31 @@ public class FormattingSwitchHelperGeneralTests {
 		doit("MERGEFIELD", triple); doit("DOCPROPERTY", triple);
 	}
 
+	/** Word's results (docx4j-core-ts's round core-ts-numfmt-2). */
+	@Test
+	public void testStringCapsAsWord() throws TransformerException, Docx4JException {
+		String[][] cases = { { "in the USA today", "In The USA Today" }, { "in the USA", "In The Usa" }, { "in the USA.", "In The USA." },
+				{ "ONE TWO THREE", "One Two Three" }, { "ONE two", "ONE Two" }, { "one TWO", "One Two" },
+				{ "mary SMITH-JONES", "Mary SMITH-Jones" }, { "mary-jane SMITH-JONES mary", "Mary-Jane SMITH-JONES Mary" },
+				{ "o'neil O'NEIL o'neil", "O'neil O'NEIL O'neil" }, { "iPhone mACBOOK end", "Iphone Macbook End" },
+				{ "and/or BOTH/NEITHER so", "And/Or BOTH/NEITHER So" }, { "2nd 2ND place", "2nd 2ND Place" },
+				{ "(one) (TWO) three", "(One) (TWO) Three" }, { "one  TWO  three", "One  TWO  Three" } };
+		for (String[] c : cases) {
+			SwitchTestData triple = new SwitchTestData("\\* Caps", c[0], c[1]);
+			doit("MERGEFIELD", triple); doit("DOCPROPERTY", triple);
+		}
+	}
+
+	@Test
+	public void testStringFirstCapAsWord() throws TransformerException, Docx4JException {
+		String[][] cases = { { "(one) (TWO) three", "(One) (TWO) three" }, { "2nd 2ND place", "2nd 2ND place" }, { "12ABC def", "12ABC def" },
+				{ "iPhone mACBOOK", "IPhone mACBOOK" } };
+		for (String[] c : cases) {
+			SwitchTestData triple = new SwitchTestData("\\* FirstCap", c[0], c[1]);
+			doit("MERGEFIELD", triple); doit("DOCPROPERTY", triple);
+		}
+	}
+
 	/** Word changes the first letter alone. */
 	@Test
 	public void testStringFirstCapLeavesTheRest() throws TransformerException, Docx4JException {

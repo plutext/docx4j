@@ -831,16 +831,7 @@ public class FormattingSwitchHelper {
 		log.debug("Applying general format " + format + " to " + value);
 
 		if (format.toUpperCase().contains("CAPS") ) {
-			String[] bits = value.split(" ");
-			StringBuffer sb = new StringBuffer();
-			for (int i= 0; i<bits.length; i++) {
-//				System.out.println("'" + bits[i] + "'");
-				if (i>0) sb.append(" ");
-				sb.append(firstCapRestLower(bits[i]));
-				
-				// TODO: test what Word does with whitespace
-			}
-			return sb.toString();
+			return caps(value);
 		}
 		
 		if (format.toUpperCase().contains("FIRSTCAP") ) {
@@ -878,26 +869,45 @@ public class FormattingSwitchHelper {
 		return value;
 	}
 	
-	/** As Word's FirstCap: the first letter, after an opening quote; the rest is left as it is written. */
+	/** As Word's FirstCap: the first letter, whatever punctuation or space is before it; the rest is left as it is written. */
 	private static String firstCap(String value) {
 
-		if (value == null || value.length()==0) return "";
-		int at = value.length() > 1 && value.startsWith("\"") ? 1 : 0;
-		return value.substring(0, at) + value.substring(at, at + 1).toUpperCase() + value.substring(at + 1);
+		if (value == null) return "";
+		int at = 0;
+		while (at < value.length() && !Character.isLetterOrDigit(value.codePointAt(at))) at += Character.charCount(value.codePointAt(at));
+		if (at == value.length()) return value;
+		int end = at + Character.charCount(value.codePointAt(at));
+		return value.substring(0, at) + value.substring(at, end).toUpperCase() + value.substring(end);
 	}
 
-	private static String firstCapRestLower(String value) {
-		
-		if (value == null || value.length()==0) {
-			return "";
-		} else if (value.length()==1) {
-			return value.substring(0, 1).toUpperCase();
-		} else if (value.startsWith("\"")) { 
-			return "\"" +  value.substring(1, 2).toUpperCase() + value.substring(2).toLowerCase();
-		} else { // (value.length()>1) 
-			return value.substring(0, 1).toUpperCase() + value.substring(1).toLowerCase();
+	/**
+	 * As Word's Caps: a capital on each word, and the rest of it small.  A word with no small letter (USA, 2ND) is left
+	 * alone where anything follows it, a full stop or a space even, unless the whole text has no small letter.  A
+	 * hyphen or a slash ends a word; an apostrophe doesn't (docx4j-core-ts's Word round core-ts-numfmt-2, 55 texts).
+	 */
+	private static String caps(String value) {
+
+		if (value == null) return "";
+		boolean allCapitals = value.equals(value.toUpperCase());
+		StringBuilder sb = new StringBuilder(value.length());
+		for (int i = 0; i < value.length(); ) {
+			int end = i;
+			while (end < value.length() && isInWord(value.codePointAt(end))) end += Character.charCount(value.codePointAt(end));
+			if (end == i) { // between words
+				end += Character.charCount(value.codePointAt(i));
+				sb.append(value, i, end);
+			} else {
+				String word = value.substring(i, end);
+				if (!allCapitals && end < value.length() && word.equals(word.toUpperCase())) sb.append(word);
+				else sb.append(firstCap(word.toLowerCase()));
+			}
+			i = end;
 		}
-		
+		return sb.toString();
+	}
+
+	private static boolean isInWord(int c) {
+		return Character.isLetterOrDigit(c) || c == '\'' || c == '\u2019' || Character.getType(c) == Character.NON_SPACING_MARK;
 	}
 	
 	

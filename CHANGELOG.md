@@ -128,6 +128,7 @@ Changes in Version 17.3.10
 - Lists in `taiwaneseCountingThousand` (一, ... 十, 十一, 一百零一), `ideographLegalTraditional` (壹, 貳, 壹拾) and `ideographDigital` (一, 一〇) are numbered so, as in Word; they were 1, 2, 3.
 - `cardinalText` and `ordinalText` labels have a capital on the first word only, as in Word: Twenty-one, One hundred first; they were Twenty-One, One Hundred First.
 - A field's `\* FirstCap` changes the first letter alone, as in Word; it made the rest small.
+- A field's `\* Caps` leaves a word in capitals as it is where anything follows it, as Word does (in the USA today: In The USA Today, not Usa), and puts a capital after a hyphen or a slash (Mary-Jane).
 
 ### CSS lengths (`org.docx4j.model.properties`, as docx4j-ImportXHTML uses them)
 - Every length property reads in, cm, mm, pt, pc and px, exactly. em is 12pt and ex 6pt outside `font-size`, rem the document's default size; `font-size` in % is of that size too (CR-102).
