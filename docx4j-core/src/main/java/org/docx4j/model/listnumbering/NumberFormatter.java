@@ -72,15 +72,13 @@ public class NumberFormatter {
 		register(NumberFormat.HEBREW_1, new NumberFormatHebrew1());
 		register(NumberFormat.JAPANESE_COUNTING, new NumberFormatJapaneseCounting("\u3007"));
 		register(NumberFormat.CHINESE_COUNTING, new NumberFormatChineseCounting());
-		register(NumberFormat.CHINESE_COUNTING_THOUSAND, new NumberFormatChineseLower("\u3007"));
-		register(NumberFormat.TAIWANESE_COUNTING_THOUSAND, NumberFormatChineseTraditional.COUNTING_THOUSAND);
-		register(NumberFormat.IDEOGRAPH_LEGAL_TRADITIONAL, NumberFormatChineseTraditional.LEGAL);
+		register(NumberFormat.CHINESE_COUNTING_THOUSAND, NumberFormatChineseUnits.COUNTING_SIMPLIFIED);
+		register(NumberFormat.TAIWANESE_COUNTING_THOUSAND, NumberFormatChineseUnits.COUNTING_TRADITIONAL);
+		register(NumberFormat.IDEOGRAPH_LEGAL_TRADITIONAL, NumberFormatChineseUnits.LEGAL_TRADITIONAL);
 		register(NumberFormat.IDEOGRAPH_DIGITAL, NumberFormatDigits.IDEOGRAPH);
-		// This one means use upper Chinese number characters
-		register(NumberFormat.CHINESE_LEGAL_SIMPLIFIED, new NumberFormatChineseUpper());
-		// These two are the same, just to adapt to documents in Chinese
+		register(NumberFormat.CHINESE_LEGAL_SIMPLIFIED, NumberFormatChineseUnits.LEGAL_SIMPLIFIED);
 		register(NumberFormat.DECIMAL_ENCLOSED_CIRCLE, new NumberFormatDecimalEnclosedCircle());
-		register(NumberFormat.DECIMAL_ENCLOSED_CIRCLE_CHINESE, new NumberFormatDecimalEnclosedCircle());
+		register(NumberFormat.DECIMAL_ENCLOSED_CIRCLE_CHINESE, new NumberFormatDecimalEnclosedCircle(10));
 	}
 
 	/** A custom format Word doesn't know, or one with no {@code w:format}: numbered in decimal, as Word

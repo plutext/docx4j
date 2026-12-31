@@ -742,17 +742,32 @@ per-read "counter: n" line is gone).  `package-info.java` written.
     is 十, 十一, ..., then digit by digit from 100; thaiLetters has 41 letters,
     no ฆ; lowerLetter and thaiLetters start again after each letter has been
     repeated 30 times, hebrew1 after 392.  All 1,374 labels of the six formats
-    asked that docx4j has are equal.  upperLetter is taken to be as lowerLetter.
+    asked that docx4j has are equal.  upperLetter is taken to be as lowerLetter
+    (measured since, next entry: it is).
     Added from the same round: taiwaneseCountingThousand,
     ideographLegalTraditional and ideographDigital, which docx4j wrote in
     decimal (all 1,038 labels equal).  Of 3.24 million public documents 20,835,
     6,541 and 3,623 define a level in them; its other 27 formats are rarer, or
     mostly defined at lower levels, and wait.
-    Not measured past 2 or 28: chineseCountingThousand, chineseLegalSimplified,
-    russianLower, russianUpper, arabicAlpha.
   - Its `core-ts-language`: cardinalText and ordinalText have one capital, on
     the first word (84 values equal).  Word uses the words of the paragraph's
     language; docx4j has English only.  `\* FirstCap` leaves the rest as it is.
+- 2027-01-01 (17.3.10): the other formats docx4j has, from docx4j-core-ts's
+  second round, `core-ts-numfmt-2` (values to 32766).  Every label from 1 of
+  every format docx4j writes that the two rounds asked is now Word's.
+  - russianLower and russianUpper have 29 letters, with ы, and start again
+    after 870; arabicAlpha has U+200C after each letter, and starts again after
+    392; chicago after 120; upperLetter after 780.
+  - chineseCountingThousand is 十, 十一, 一百〇一; chineseLegalSimplified has 萬,
+    and 零 for a gap after it.  `NumberFormatChineseUnits` writes these two and
+    the two Traditional ones; `NumberFormatChineseAbstract`, `Lower` and
+    `Upper`, which no code outside the package could construct or fill, are gone.
+  - decimalEnclosedCircleChinese has circles to 10; the roman formats go on past
+    3999 with an M for each thousand.
+  - `\* Caps`, from the same round (55 texts): a word with no small letter stays
+    where anything follows it, unless the whole text has none.  Not asked, and
+    so ours: a curly apostrophe is as a straight one, and a text all in capitals
+    which ends in punctuation is as one which doesn't.
 
 ## Risks
 

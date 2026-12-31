@@ -40,7 +40,7 @@ public class LabelFormatterTest {
 		{ NONE, 5, "" }, { BULLET, 5, "*" },
 
 		{ UPPER_ROMAN, 1, "I" }, { UPPER_ROMAN, 4, "IV" }, { UPPER_ROMAN, 1994, "MCMXCIV" },
-		{ UPPER_ROMAN, 3999, "MMMCMXCIX" }, { UPPER_ROMAN, 4000, "4000" },
+		{ UPPER_ROMAN, 3999, "MMMCMXCIX" }, { UPPER_ROMAN, 32768, "32768" },
 		{ LOWER_ROMAN, 1, "i" }, { LOWER_ROMAN, 49, "xlix" }, { LOWER_ROMAN, 0, "0" },
 
 		{ LOWER_LETTER, 1, "a" }, { LOWER_LETTER, 26, "z" }, { LOWER_LETTER, 27, "aa" }, { LOWER_LETTER, 28, "bb" },
@@ -79,9 +79,9 @@ public class LabelFormatterTest {
 		{ DECIMAL_FULL_WIDTH_2, 7, "\uff17" },
 		{ THAI_NUMBERS, 10, "\u0e51\u0e50" }, { HINDI_NUMBERS, 10, "\u0967\u0966" },
 
-		{ RUSSIAN_LOWER, 1, "\u0430" }, { RUSSIAN_LOWER, 10, "\u043a" }, { RUSSIAN_LOWER, 28, "\u044f" },
-		{ RUSSIAN_LOWER, 29, "\u0430\u0430" }, { RUSSIAN_UPPER, 1, "\u0410" }, { RUSSIAN_UPPER, 30, "\u0411\u0411" },
-		{ ARABIC_ALPHA, 1, "\u0623" }, { ARABIC_ALPHA, 28, "\u064a" }, { ARABIC_ALPHA, 29, "\u0623\u0623" },
+		{ RUSSIAN_LOWER, 1, "\u0430" }, { RUSSIAN_LOWER, 10, "\u043a" }, { RUSSIAN_LOWER, 26, "\u044b" }, { RUSSIAN_LOWER, 29, "\u044f" },
+		{ RUSSIAN_LOWER, 30, "\u0430\u0430" }, { RUSSIAN_LOWER, 871, "\u0430" }, { RUSSIAN_UPPER, 1, "\u0410" }, { RUSSIAN_UPPER, 31, "\u0411\u0411" },
+		{ ARABIC_ALPHA, 1, "\u0623\u200c" }, { ARABIC_ALPHA, 28, "\u064a\u200c" }, { ARABIC_ALPHA, 29, "\u0623\u200c\u0623\u200c" }, { ARABIC_ALPHA, 393, "\u0623\u200c" },
 		{ THAI_LETTERS, 1, "\u0e01" }, { THAI_LETTERS, 4, "\u0e07" }, { THAI_LETTERS, 41, "\u0e2e" },
 		{ THAI_LETTERS, 42, "\u0e01\u0e01" }, { THAI_LETTERS, 1231, "\u0e01" },
 
@@ -104,7 +104,13 @@ public class LabelFormatterTest {
 		{ CHINESE_COUNTING, 10, "\u5341" }, { CHINESE_COUNTING, 19, "\u5341\u4e5d" }, { CHINESE_COUNTING, 20, "\u4e8c\u5341" },
 		{ CHINESE_COUNTING, 99, "\u4e5d\u5341\u4e5d" }, { CHINESE_COUNTING, 100, "\u4e00\u25cb\u25cb" },
 		{ CHINESE_COUNTING, 101, "\u4e00\u25cb\u4e00" }, { CHINESE_COUNTING, 1000, "\u4e00\u25cb\u25cb\u25cb" },
-		{ CHINESE_COUNTING_THOUSAND, 101, "\u4e00\u767e\u96f6\u4e00" },
+		{ CHINESE_COUNTING_THOUSAND, 10, "\u5341" }, { CHINESE_COUNTING_THOUSAND, 20, "\u4e8c\u5341" },
+		{ CHINESE_COUNTING_THOUSAND, 101, "\u4e00\u767e\u3007\u4e00" }, { CHINESE_COUNTING_THOUSAND, 110, "\u4e00\u767e\u4e00\u5341" },
+		{ CHINESE_COUNTING_THOUSAND, 1010, "\u4e00\u5343\u3007\u4e00\u5341" }, { CHINESE_COUNTING_THOUSAND, 10002, "\u4e00\u4e07\u3007\u4e8c" },
+		{ CHINESE_LEGAL_SIMPLIFIED, 10, "\u58f9\u62fe" }, { CHINESE_LEGAL_SIMPLIFIED, 101, "\u58f9\u4f70\u96f6\u58f9" }, { CHINESE_LEGAL_SIMPLIFIED, 10001, "\u58f9\u842c\u96f6\u58f9" },
+		{ DECIMAL_ENCLOSED_CIRCLE_CHINESE, 10, "\u2469" }, { DECIMAL_ENCLOSED_CIRCLE_CHINESE, 11, "11" },
+		{ UPPER_LETTER, 780, "ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ" }, { UPPER_LETTER, 781, "A" }, { CHICAGO, 121, "*" },
+		{ UPPER_ROMAN, 4000, "MMMM" }, { LOWER_ROMAN, 5679, "mmmmmdclxxix" },
 
 		// Word's labels, docx4j-core-ts's round core-ts-number-formats
 		{ TAIWANESE_COUNTING_THOUSAND, 0, "\u96f6" }, { TAIWANESE_COUNTING_THOUSAND, 10, "\u5341" }, { TAIWANESE_COUNTING_THOUSAND, 11, "\u5341\u4e00" },
@@ -149,7 +155,7 @@ public class LabelFormatterTest {
 	/** The formatters themselves still say when a value is out of range. */
 	@Test(expected = NumberFormatException.class)
 	public void formatterThrowsOutOfRange() {
-		new NumberFormatRomanUpper().format(4000);
+		new NumberFormatRomanUpper().format(32768);
 	}
 
 	@Test

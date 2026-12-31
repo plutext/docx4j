@@ -34,6 +34,7 @@ public class NumberFormatChicago extends LabelFormatter {
 		if (in < 1) {
 			throw new NumberFormatException("No symbol for " + in);
 		}
+		in = (in - 1) % (SYMBOLS.length * 30) + 1; // up to 30 of one, then * again, as Word
 		char symbol = SYMBOLS[(in - 1) % SYMBOLS.length];
 		int times = (in - 1) / SYMBOLS.length + 1;
 		StringBuilder sb = new StringBuilder(times);

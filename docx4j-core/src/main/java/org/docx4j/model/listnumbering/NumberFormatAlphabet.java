@@ -24,7 +24,7 @@ package org.docx4j.model.listnumbering;
  * length, then that letter repeated - after z comes aa, bb, cc, not ab.  The
  * alphabet is given as the letters in order; the Cyrillic, Arabic and Thai
  * instances are the letter sets Word's own labels use, which leave out some
- * letters of each script (Russian has no ё, й, ъ, ы, ь;
+ * letters of each script (Russian has no ё, й, ъ, ь;
  * Thai omits the two obsolete consonants ฃ and ฅ, and ฆ).  Word repeats a letter up to 30
  * times, then starts again from the first; so do the instances it was measured with.
  *
@@ -34,13 +34,14 @@ public class NumberFormatAlphabet extends LabelFormatter {
 
 	/** {@code russianLower}. */
 	public static final NumberFormatAlphabet RUSSIAN_LOWER = new NumberFormatAlphabet(
-			"абвгдежзиклмнопрстуфхцчшщэюя");
+			"абвгдежзиклмнопрстуфхцчшщыэюя", 30);
 	/** {@code russianUpper}. */
 	public static final NumberFormatAlphabet RUSSIAN_UPPER = new NumberFormatAlphabet(
-			"АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЩЭЮЯ");
-	/** {@code arabicAlpha}: the 28 letters in alphabetical (hija'i) order. */
+			"АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЩЫЭЮЯ", 30);
+	/** {@code arabicAlpha}: the 28 letters in alphabetical (hija'i) order, each followed by a zero-width non-joiner,
+	 *  so that repeated ones don't join; up to 14 of one. */
 	public static final NumberFormatAlphabet ARABIC_ALPHA = new NumberFormatAlphabet(
-			"أبتثجحخدذرزسشصضطظعغفقكلمنهوي");
+			"أبتثجحخدذرزسشصضطظعغفقكلمنهوي", 14, "\u200c");
 	/** {@code thaiLetters}: 41 consonants, as Word has them. */
 	public static final NumberFormatAlphabet THAI_LETTERS = new NumberFormatAlphabet(
 			"กขคงจฉชซฌญฎฏฐฑฒณดตถทธนบปผฝพฟภมยรลวศษสหฬอฮ", 30);
@@ -56,14 +57,21 @@ public class NumberFormatAlphabet extends LabelFormatter {
 	private final String letters;
 	/** How often a letter is repeated before the count starts again; 0 for no limit. */
 	private final int maxRepeats;
+	/** What follows each letter. */
+	private final String after;
 
 	public NumberFormatAlphabet(String letters) {
 		this(letters, 0);
 	}
 
 	NumberFormatAlphabet(String letters, int maxRepeats) {
+		this(letters, maxRepeats, "");
+	}
+
+	private NumberFormatAlphabet(String letters, int maxRepeats, String after) {
 		this.letters = letters;
 		this.maxRepeats = maxRepeats;
+		this.after = after;
 	}
 
 	@Override
@@ -76,7 +84,7 @@ public class NumberFormatAlphabet extends LabelFormatter {
 		char letter = letters.charAt((in - 1) % len);
 		int times = (in - 1) / len + 1;
 		StringBuilder sb = new StringBuilder(times);
-		for (int i = 0; i < times; i++) sb.append(letter);
+		for (int i = 0; i < times; i++) sb.append(letter).append(after);
 		return sb.toString();
 	}
 }

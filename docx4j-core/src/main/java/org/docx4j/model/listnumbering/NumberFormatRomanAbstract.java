@@ -10,8 +10,9 @@ public abstract class NumberFormatRomanAbstract extends LabelFormatter {
   RomanValue[] ROMAN_VALUE_TABLE; 
  
  public String format(int n) {
-     if (n >= 4000  || n < 1) {
-         throw new NumberFormatException("Numbers must be in range 1-3999");
+     // from 4000 Word goes on with another M for each thousand; its lists count to 32767
+     if (n > 32767  || n < 1) {
+         throw new NumberFormatException("Numbers must be in range 1-32767");
      }
      StringBuffer result = new StringBuffer(10);
      

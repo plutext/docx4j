@@ -26,6 +26,6 @@ package org.docx4j.model.listnumbering;
 public class NumberFormatUpperLetter extends NumberFormatAlphabet {
 
 	public NumberFormatUpperLetter() {
-		super("ABCDEFGHIJKLMNOPQRSTUVWXYZ", 30); // as lowerLetter, which was measured
+		super("ABCDEFGHIJKLMNOPQRSTUVWXYZ", 30); // ZZZ... (780), then A again, as Word
 	}
 }

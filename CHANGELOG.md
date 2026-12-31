@@ -123,7 +123,8 @@ Changes in Version 17.3.10
 - A list in the `japaneseCounting` format is numbered 一, 二, 三, ... as in Word; it was 1, 2, 3.
 - A list's 0 in `japaneseCounting` and `chineseCountingThousand` is 〇, and in `chineseCounting` ○, as in Word.
 - Legal style numbering (`w:isLgl`) writes every number of the label in decimal, the level's own too, as Word does: 1.1, not 1.A or 1.i. A `decimalZero` number stays as it is, inherited too: 01.1, where it was 1.1.
-- Lists in `chineseCounting` are numbered 十, 十一, ... and from 100 一○○, 一○一, as in Word; they were 一十, 一十一, 一百. Those in `thaiLetters` no longer have ฆ, which put every label from the fourth one letter out. As in Word, letters start again after 780 items, and `hebrew1` after 392.
+- Lists in `chineseCounting` are numbered 十, 十一, ... and from 100 一○○, 一○一, as in Word; they were 一十, 一十一, 一百. Those in `chineseCountingThousand` are 十, 十一, 一百〇一; they were 一十, 一十一, 一百零一. Those in `thaiLetters` no longer have ฆ, which put every label from the fourth one letter out. As in Word, letters start again after 780 items, and `hebrew1` after 392.
+- `russianLower` and `russianUpper` lists have ы, which was missing, so that every label from the 26th was one letter out. In `arabicAlpha`, repeated letters no longer join up. `decimalEnclosedCircleChinese` has circles to 10 only, then 11, 12. Roman numerals go on past 3999 (MMMM), where they became decimal; and the later labels of `chicago`, `arabicAlpha`, the Russian formats and `chineseLegalSimplified` are Word's.
 - Lists in `taiwaneseCountingThousand` (一, ... 十, 十一, 一百零一), `ideographLegalTraditional` (壹, 貳, 壹拾) and `ideographDigital` (一, 一〇) are numbered so, as in Word; they were 1, 2, 3.
 - `cardinalText` and `ordinalText` labels have a capital on the first word only, as in Word: Twenty-one, One hundred first; they were Twenty-One, One Hundred First.
 - A field's `\* FirstCap` changes the first letter alone, as in Word; it made the rest small.
