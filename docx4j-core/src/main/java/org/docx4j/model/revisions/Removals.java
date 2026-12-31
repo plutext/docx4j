@@ -90,6 +90,13 @@ final class Removals {
 	private final Map<Part, Set<BigInteger>> bookmarks = new IdentityHashMap<Part, Set<BigInteger>>();
 	private final Map<Part, Set<String>> relationships = new IdentityHashMap<Part, Set<String>>();
 
+	/** Paragraphs whose inserted mark was rejected with no paragraph to join: judged once the rest is resolved ({@link EndParagraphs}). */
+	private final Map<P, Story> ends = new IdentityHashMap<P, Story>();
+
+	void end(P p, Story story) {
+		ends.put(p, story);
+	}
+
 	Removals(WordprocessingMLPackage pkg) {
 		this(pkg, false);
 	}
@@ -161,6 +168,8 @@ final class Removals {
 
 	/** Settles everything recorded; what that removes in turn (a note's own picture) is settled too. */
 	void flush() {
+		for (Map.Entry<P, Story> e : ends.entrySet()) EndParagraphs.settle(e.getKey(), e.getValue(), this);
+		ends.clear();
 		int rounds = 0;
 		while (pending() && rounds++ < 20) {
 			flushComments();

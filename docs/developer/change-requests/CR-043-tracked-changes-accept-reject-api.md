@@ -134,7 +134,7 @@ docx4j's reading (D5), and the row is on §11's running list.
 | deleted mark of a paragraph that is not a cell's last | join within the cell | drop the marker | C09 |
 | a whole paragraph deleted (text and mark) | the paragraph goes; nothing carries to the next | drop the markers | 33 |
 | deleted mark before a table, or at a cell's end | drop the marker; the paragraph stays | drop the marker | **Word refuses both edits** (C08 recorded nothing; C09's cell end: "Cannot edit Range"), so no Word file has them; the rule is core-ts's for other producers' markup |
-| a deleted or inserted mark with **no following `w:p` in the same content list** (a story's end: the body's last paragraph before `w:sectPr`, a cell's, a note's, a text box's, a block `w:sdtContent`'s last; or a next sibling that is a table or a block control) | drop the marker, no join; **a join never crosses a container boundary** | drop the marker | unmeasured (D5; §10 item 4) |
+| a deleted or inserted mark with **no following `w:p` in the same content list** (a story's end: the body's last paragraph before `w:sectPr`, a cell's, a note's, a text box's, a block `w:sdtContent`'s last; or a next sibling that is a table or a block control) | drop the marker, no join; **a join never crosses a container boundary** | drop the marker; a body's or text box's last, emptied, goes, and with text left keeps a bare mark (§19) | §17 and §19 in part, else unmeasured (D5; §10 item 4) |
 | inserted paragraph mark | drop the marker | join with the next paragraph; **the result keeps the next paragraph's properties** (core-ts's and the editor's code alike: `removeParagraphMark` in the editor's `review.mts`) | C10 |
 | `w:rPrChange` on a run | drop | replace the run's `w:rPr` with the recorded one, wholesale | 24, 28 |
 | `w:rPrChange` on a mark (`w:pPr/w:rPr`) | drop | replace the mark's run properties, keeping its `w:ins`/`w:del`/`w:moveFrom`/`w:moveTo` | 27 |
@@ -941,9 +941,9 @@ How often a branch ends in a tracked mark is not counted. The portfolio could co
   fixtures if D10 runs.
 - Hand-offs: core-ts and docx4j-python are told the rule (core-ts walks no unchosen branch, §2). CHANGELOG.
 
-## 19. Fields deleted in part (31 December 2026)
+## 19. Fields deleted in part, and an inserted last paragraph rejected (31 December 2026)
 
-Jason: "fix both". A Word round measured what §3.2 had as unmeasured.
+Jason: "fix both". Two Word rounds measured what §3.2 had as unmeasured.
 
 **A field deleted in part** (round `wd116`, Word 16.0.20326.20440, five files, each accepted and rejected through Office JS;
 the specification's REQ-409). Word lists one change over the field and takes or keeps the field whole:
@@ -966,7 +966,16 @@ Reject All keeps the field in each, as docx4j did.
 - **Views:** the accepted view leaves the field out, and markup marks its result deleted (CR-046 section 15).
 - Not measured: `separate` alone; a begin or end alone inserted, or moved.
 
-**Checks.** All 10 results of `wd116` equal Word's. Over 8,000 random documents no view
+**An inserted last paragraph rejected** (docx4j-core-ts's round `core-ts-last-mark`, 16 shapes, each accepted and rejected).
+In the body and in a text box Word takes away the last paragraph when nothing is left in it, after a table in the body too;
+with text left, it keeps the paragraph without its properties. docx4j kept an empty paragraph, and the properties. A table
+cell and a content control keep one empty paragraph, as docx4j had it.
+
+- **The rule** (`EndParagraphs`), judged once the rest is resolved. The paragraph goes only after a paragraph, or in the body a
+  table; so a body inserted whole keeps one. A bookmark's or comment's end in it moves to the paragraph before.
+- Unchanged, not measured: a deleted last mark accepted, and notes, comments, headers and footers.
+
+**Checks.** All 10 results of `wd116` and all 32 of `core-ts-last-mark` equal Word's. Over 8,000 random documents no view
 departs from its resolved copy that didn't before, but one, by a blank line: where a paragraph with a deleted mark is
 emptied by a later step, before a content control, an empty paragraph is left (an older fault: 68 of the second 4,000).
-Tests: `PartlyDeletedFieldTest`.
+Tests: `PartlyDeletedFieldTest`, `RejectedLastParagraphTest`.

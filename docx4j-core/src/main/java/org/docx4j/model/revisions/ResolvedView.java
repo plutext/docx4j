@@ -83,6 +83,10 @@ public final class ResolvedView {
 	private final Set<Object> removed = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
 	/** Content controls and custom XML elements gone, their content standing in their place. */
 	private final Set<Object> unwrapped = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+	/** The last paragraphs of a body or a text box gone with their marks ({@link EndParagraphs}), and the ones they joined on the way. */
+	private final Set<Object> endsGone = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+	/** The same with text left: a bare mark. */
+	private final Set<Object> endsBare = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
 	/** Paragraphs whose mark is gone. */
 	private final Set<Object> marksGone = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
 	/** Moved paragraphs whose mark is gone: gone themselves when nothing is left in them, else joined. */
@@ -107,8 +111,42 @@ public final class ResolvedView {
 		for (TrackedChange change : changes) collectMoves(change, moves);
 		for (Map.Entry<Story, List<TrackedChange>> e : moves.entrySet()) new MoveReplay(e.getKey(), e.getValue()).run();
 		for (TrackedChange change : changes) plan(change);
+		if (!accepted) for (Object p : new ArrayList<Object>(marksGone)) planEnd((P) p);
 		for (CommentCandidate c : commentCandidates) if (c.rangeEmpty()) commentsGone.add(c.id);
 		for (SpanCandidate c : spanCandidates) if (c.rangeEmpty()) commentsGone.add(c.id);
+	}
+
+	/**
+	 * A body's or a text box's last paragraph, its inserted mark rejected ({@link EndParagraphs}), with the paragraphs
+	 * before it whose marks are gone too, which join it.
+	 */
+	private void planEnd(P last) {
+		if (endsGone.contains(last) || !EndParagraphs.endsStory(last) || nextBlock(last) != null) return;
+		List<Object> container = Resolver.listOf(Trees.parentOf(last));
+		int k = indexOfValue(container, last);
+		if (k < 0) return;
+		List<P> chain = new ArrayList<P>();
+		boolean emptied = true;
+		Object before = null;
+		for (; k >= 0; k--) {
+			Object item = container.get(k), v = Trees.unwrap(item);
+			if (Trees.isRangeMarker(item) || (!(v instanceof P) && removes(item))) continue;
+			if (v instanceof P && movedMarksGone.contains(v) && removes(item)) continue;
+			if (!(v instanceof P) || !marksGone.contains(v)) {
+				before = v;
+				break;
+			}
+			chain.add((P) v);
+			if (!emptied((P) v)) emptied = false;
+		}
+		if (!emptied) endsBare.add(last);
+		else if (EndParagraphs.canGoAfter(before, last)) endsGone.addAll(chain);
+	}
+
+	/** Whether only range markers are left in a paragraph, as {@code Resolver} judges it. */
+	private boolean emptied(P p) {
+		for (Object item : p.getContent()) if (!Trees.isRangeMarker(item) && !removed.contains(Trees.unwrap(item))) return false;
+		return true;
 	}
 
 	private static void collectMoves(TrackedChange change, Map<Story, List<TrackedChange>> moves) {
@@ -157,6 +195,7 @@ public final class ResolvedView {
 		if (v instanceof Tbl) return emptiedTable((Tbl) v);
 		if (!(v instanceof P)) return false;
 		P p = (P) v;
+		if (endsGone.contains(p)) return true;
 		if (movedMarksGone.contains(p) && !remainsIn(p)) return true;
 		if (!marksGone.contains(p)) return false;
 		// an emptied paragraph whose mark is gone, with a table or a block control next in its list: gone
@@ -206,6 +245,7 @@ public final class ResolvedView {
 			}
 		}
 		if (next == null && Trees.parentOf(p) instanceof org.docx4j.wml.SdtContent) return null; // a bare mark, text or not (probe case 2)
+		if (endsBare.contains(p)) return null; // the same in a body or a text box, an insertion rejected (round core-ts-last-mark)
 		return ownPropertiesOf(p);
 	}
 

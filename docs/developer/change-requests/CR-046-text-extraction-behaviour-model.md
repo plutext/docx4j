@@ -1362,4 +1362,5 @@ original view an equation's inserted text.
 Word deletes a field whole where its begin or its end is deleted (round `wd116`, WD REQ-409); CR-043 section 19 has the rule
 and what was measured. The accepted view showed the result of such a field when only its begin or its end was deleted, and
 now shows nothing of it. Markup shows the result as deleted, with the author and date of the deletion that holds the mark.
-The original view was right. `ResolvedView.deletedWithTheirField` says what goes with such a field.
+The original view was right. `ResolvedView.deletedWithTheirField` says what goes with such a field. An inserted last
+paragraph, rejected (CR-043 section 19), is not in the original view either.

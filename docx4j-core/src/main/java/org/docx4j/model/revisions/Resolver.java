@@ -152,6 +152,7 @@ final class Resolver {
 			else {
 				dropMark(change.para, t.ins);
 				joinWithNext(change.para);
+				if (t.ins) removals.end(change.para.p, story);
 			}
 		}
 
