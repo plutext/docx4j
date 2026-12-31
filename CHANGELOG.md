@@ -94,6 +94,7 @@ Changes in Version 17.3.10
 ### Tracked changes
 - Accepting changes takes away a complex field whole when its begin or its end is deleted, as Word does; it left the field's code in the document (`\* MERGEFORMAT`, ` REF x `), which Word then showed as text. The text's accepted view leaves such a field out too, and the markup view shows it deleted. A field over several paragraphs goes the same way, and what is either side of it becomes one paragraph.
 - Rejecting an inserted last paragraph of the document or of a text box takes the paragraph away, as Word does; an empty one was left. If only its paragraph mark was inserted, the text stays and the paragraph loses its properties.
+- A paragraph deleted whole before a content control goes when the changes are accepted, whoever deleted its text and whoever its mark; with two authors an empty one was left. So too for an inserted one rejected.
 - An emoji (Word's `w16se:symEx`, in a run's `mc:AlternateContent`) is text to `TrackedChanges`: an inserted, deleted or moved emoji's change had empty text, and an untracked emoji between two changes didn't keep them apart. `Texts.symExText` gives a `w16se:symEx`'s character.
 - A deleted emoji's text (its `mc:Fallback`) is `w:delText`, as Word writes it: `ManualRedline`, a broken move made a deletion and docx4j-diffx's deleted notes left `w:t`, and Reject All left `w:delText`.
 

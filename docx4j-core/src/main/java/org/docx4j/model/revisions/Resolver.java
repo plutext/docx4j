@@ -454,6 +454,7 @@ final class Resolver {
 			List<Object> items = Trees.runItems(Trees.unwrap(item));
 			List<Object> moved = items == null ? new ArrayList<Object>() : new ArrayList<Object>(items);
 			Object parent = Trees.parentOf(item);
+			if (items != null) items.clear(); // so that a change still to do doesn't find its content here (currentOwner)
 			list.remove(i);
 			list.addAll(i, moved);
 			Trees.setParents(moved, parent != null ? parent : ownerObject(list, moved));
@@ -557,7 +558,7 @@ final class Resolver {
 				boolean emptied = !hasTextOrContent(para.p);
 				if (emptied && (nextValue instanceof Tbl || (nextValue != null && Trees.isHolder(nextValue)))) {
 					// check 54 case 9, text-left probe case 3: gone, the table or control follows what came before
-					if (para.p.getPPr() != null) removals.discard(story, para.p.getPPr());
+					removals.discard(story, para.p); // a bookmark with one end in it goes with it
 					container.remove(i);
 					return;
 				}
@@ -576,6 +577,7 @@ final class Resolver {
 					}
 				}
 				if (nextValue != null && Trees.isHolder(nextValue)) {
+					removals.beforeControl(para.p, story);
 					// case 19, probe case 5: the properties a join would have given it, the control's first paragraph's
 					P first = firstParagraph(Trees.children(nextValue));
 					if (first != null) {
@@ -616,14 +618,33 @@ final class Resolver {
 			for (int k = j - 1; k >= i; k--) container.remove(k);
 		}
 
-		/** Whether anything but range markers is left in the paragraph (a run, a control, a drawing: whatever a join would carry). */
-		private boolean hasTextOrContent(P p) {
-			for (Object o : p.getContent()) if (!Trees.isRangeMarker(o)) return true;
-			return false;
-		}
 	}
 
 	// --- helpers ------------------------------------------------------------------------------------
+
+	/** Whether anything but range markers is left in the paragraph (a run, a control, a drawing: whatever a join would carry). */
+	static boolean hasTextOrContent(P p) {
+		for (Object o : p.getContent()) if (!Trees.isRangeMarker(o)) return true;
+		return false;
+	}
+
+	/**
+	 * A paragraph whose mark is gone and which had text left, a block control next: judged again once everything is
+	 * resolved. Another author's deletion of its text is a change of its own, resolved after the mark; emptied by it,
+	 * the paragraph goes, as it does where one author deleted both (section 17, check 54 case 9).
+	 */
+	static void settleBeforeControl(P p, Story story, Removals removals) {
+		if (hasTextOrContent(p)) return;
+		List<Object> list = listOf(Trees.parentOf(p));
+		int at = -1;
+		for (int i = 0; list != null && i < list.size(); i++) if (Trees.unwrap(list.get(i)) == p) at = i;
+		if (at < 0) return;
+		int next = at + 1;
+		while (next < list.size() && Trees.isRangeMarker(list.get(next))) next++;
+		if (next == list.size() || !Trees.isHolder(Trees.unwrap(list.get(next)))) return;
+		removals.discard(story, p);
+		list.remove(at);
+	}
 
 	/** The first paragraph of a table's first cell, where a paragraph joining into the table lands (section 17); null where the table has none. */
 	static P firstCellParagraph(Tbl tbl) {

@@ -97,6 +97,13 @@ final class Removals {
 		ends.put(p, story);
 	}
 
+	/** Paragraphs whose mark went with text left in them, a block control next: judged again once the rest is resolved. */
+	private final Map<P, Story> beforeControls = new IdentityHashMap<P, Story>();
+
+	void beforeControl(P p, Story story) {
+		beforeControls.put(p, story);
+	}
+
 	Removals(WordprocessingMLPackage pkg) {
 		this(pkg, false);
 	}
@@ -168,6 +175,8 @@ final class Removals {
 
 	/** Settles everything recorded; what that removes in turn (a note's own picture) is settled too. */
 	void flush() {
+		for (Map.Entry<P, Story> e : beforeControls.entrySet()) Resolver.settleBeforeControl(e.getKey(), e.getValue(), this);
+		beforeControls.clear();
 		for (Map.Entry<P, Story> e : ends.entrySet()) EndParagraphs.settle(e.getKey(), e.getValue(), this);
 		ends.clear();
 		int rounds = 0;

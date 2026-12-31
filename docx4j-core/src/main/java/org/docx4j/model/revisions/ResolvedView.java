@@ -145,7 +145,17 @@ public final class ResolvedView {
 
 	/** Whether only range markers are left in a paragraph, as {@code Resolver} judges it. */
 	private boolean emptied(P p) {
-		for (Object item : p.getContent()) if (!Trees.isRangeMarker(item) && !removed.contains(Trees.unwrap(item))) return false;
+		return emptied(p.getContent());
+	}
+
+	/** A revision that is kept counts as empty where everything in it goes: an insertion whose text was then deleted. */
+	private boolean emptied(List<Object> items) {
+		for (Object item : items) {
+			Object v = Trees.unwrap(item);
+			if (Trees.isRangeMarker(item) || removed.contains(v)) continue;
+			List<Object> inner = Trees.revisionOf(item) == null ? null : Trees.runItems(v);
+			if (inner == null || !emptied(inner)) return false;
+		}
 		return true;
 	}
 
@@ -202,7 +212,7 @@ public final class ResolvedView {
 		// (section 17: check 54 case 9, the text-left probe's case 3)
 		Object next = nextBlock(p);
 		// one with text left and a table next is not removed but moved: joinsIntoTable, which the walk applies
-		return !remainsIn(p) && (next instanceof Tbl || (next != null && Trees.isHolder(next)));
+		return emptied(p) && (next instanceof Tbl || (next != null && Trees.isHolder(next)));
 	}
 
 	/**
@@ -214,7 +224,7 @@ public final class ResolvedView {
 	 * @since 17.3.5
 	 */
 	public Tbl joinsIntoTable(P p) {
-		if (p == null || !marksGone.contains(p) || !remainsIn(p)) return null;
+		if (p == null || !marksGone.contains(p) || emptied(p)) return null;
 		Object next = nextBlock(p);
 		return next instanceof Tbl && Resolver.firstCellParagraph((Tbl) next) != null ? (Tbl) next : null;
 	}
@@ -715,11 +725,16 @@ public final class ResolvedView {
 	 * a revision taken away stay behind it.
 	 */
 	private boolean remainsIn(P p) {
-		for (Object item : p.getContent()) {
+		return remainsIn(p.getContent());
+	}
+
+	private boolean remainsIn(List<Object> items) {
+		for (Object item : items) {
 			Object v = Trees.unwrap(item);
-			if (!removed.contains(v)) return true;
-			List<Object> inner = Trees.runItems(v);
-			if (inner != null && Trees.revisionOf(item) != null) {
+			List<Object> inner = Trees.revisionOf(item) == null ? null : Trees.runItems(v);
+			if (!removed.contains(v)) {
+				if (inner == null || remainsIn(inner)) return true;
+			} else if (inner != null) {
 				for (Object o : inner) {
 					Object ov = Trees.unwrap(o);
 					if (ov instanceof CommentRangeStart || ov instanceof CommentRangeEnd) return true;

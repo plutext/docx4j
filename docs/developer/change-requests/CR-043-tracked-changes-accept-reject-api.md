@@ -991,5 +991,16 @@ cell and a content control keep one empty paragraph, as docx4j had it.
 
 **Checks.** All 10 results of `wd116` and all 32 of `core-ts-last-mark` equal Word's. Over 8,000 random documents no view
 departs from its resolved copy that didn't before, but one, by a blank line: where a paragraph with a deleted mark is
-emptied by a later step, before a content control, an empty paragraph is left (an older fault: 68 of the second 4,000).
+emptied by a later step, before a content control, an empty paragraph was left (an older fault: 68 of the second 4,000; fixed below).
 Tests: `PartlyDeletedFieldTest`, `RejectedLastParagraphTest`.
+
+**A paragraph emptied before a content control by two changes (1 January 2027).** Section 17 (check 54 case 9) has such a
+paragraph go where one author deleted it. With its mark deleted by one author and its text by another, or its text inserted
+and then deleted, the mark is a change of its own, resolved while the text was still there, and the paragraph stayed, empty. It is now
+judged again once the rest is resolved (`Resolver.settleBeforeControl`), and so for an insertion rejected (found by
+docx4j-core-ts, which has the same). Inferred from the one-author case: Word hasn't been asked about two authors.
+
+- The views count a kept insertion whose text is all deleted as empty, as the resolved copy does.
+- A run of a partly deleted field left an empty `w:r` where the insertion it was in had already been accepted: gone.
+- Checked: on 12,000 random documents the accepted view and the accepted copy now agree on every one. On 1,684 files (the
+  Word rounds', the tests' and real documents) Accept All and Reject All give what they gave. Test: `EmptiedBeforeControlTest`.
