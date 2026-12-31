@@ -92,6 +92,7 @@ Changes in Version 17.3.10
 - The code of a field with no `end`, which Word shows as text, is inspected as text: hidden or white, it had no finding.
 
 ### Tracked changes
+- Accepting changes takes away a complex field whole when its begin or its end is deleted, as Word does; it left the field's code in the document (`\* MERGEFORMAT`, ` REF x `), which Word then showed as text. The text's accepted view leaves such a field out too, and the markup view shows it deleted. Of a field over several paragraphs only the code goes.
 - An emoji (Word's `w16se:symEx`, in a run's `mc:AlternateContent`) is text to `TrackedChanges`: an inserted, deleted or moved emoji's change had empty text, and an untracked emoji between two changes didn't keep them apart. `Texts.symExText` gives a `w16se:symEx`'s character.
 - A deleted emoji's text (its `mc:Fallback`) is `w:delText`, as Word writes it: `ManualRedline`, a broken move made a deletion and docx4j-diffx's deleted notes left `w:t`, and Reject All left `w:delText`.
 

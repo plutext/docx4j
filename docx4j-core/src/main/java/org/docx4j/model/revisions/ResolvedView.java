@@ -44,6 +44,7 @@ import org.docx4j.model.revisions.TrackedChange.RowT;
 import org.docx4j.model.revisions.TrackedChange.RunT;
 import org.docx4j.model.revisions.Trees.Revision;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
+import org.docx4j.wml.CTTrackChange;
 import org.docx4j.wml.CommentRangeEnd;
 import org.docx4j.wml.CommentRangeStart;
 import org.docx4j.wml.P;
@@ -264,7 +265,7 @@ public final class ResolvedView {
 			if (v instanceof org.docx4j.wml.Tr) {
 				rows = true;
 				if (!removed.contains(v)) return false;
-			} else if (!isRangeMarker(item)) {
+			} else if (!Trees.isRangeMarker(item)) {
 				return false;
 			}
 		}
@@ -281,18 +282,12 @@ public final class ResolvedView {
 	private Object nextBlock(List<Object> container, int k) {
 		for (int i = k + 1; i < container.size(); i++) {
 			Object item = container.get(i);
-			if (isRangeMarker(item) || (!(Trees.unwrap(item) instanceof P) && removes(item))) continue;
+			if (Trees.isRangeMarker(item) || (!(Trees.unwrap(item) instanceof P) && removes(item))) continue;
 			Object v = Trees.unwrap(item);
 			if (v instanceof P && removes(item)) continue;
 			return v;
 		}
 		return null;
-	}
-
-	private static boolean isRangeMarker(Object item) {
-		String name = Trees.name(item);
-		return name.endsWith("RangeStart") || name.endsWith("RangeEnd") || "bookmarkStart".equals(name)
-				|| "bookmarkEnd".equals(name) || "permStart".equals(name) || "permEnd".equals(name) || "proofErr".equals(name);
 	}
 
 	/**
@@ -377,6 +372,26 @@ public final class ResolvedView {
 		if (t.revision == Revision.MOVE_FROM || t.revision == Revision.MOVE_TO) return; // replayed
 		boolean kept = (t.revision == Revision.INS || t.revision == Revision.MOVE_TO) == accepted;
 		if (!kept) removeRevision(t.item, t.owner);
+		if (!kept && t.revision == Revision.DEL) {
+			for (PartlyDeletedField field : t.fields) {
+				removed.addAll(field.undeleted());
+				removed.addAll(field.undeletedRuns());
+			}
+		}
+	}
+
+	/**
+	 * What goes with a complex field deleted in part, by identity of its value, and the deletion it goes with: the items
+	 * of runs, and members that are no run, of a field whose begin or end is deleted, that are not deleted themselves.
+	 * Accept All takes them (WD REQ-409); in a view that shows the changes they are deleted text. Empty for a story
+	 * with no such field.
+	 *
+	 * @param story the story's block-level content
+	 *
+	 * @since 17.3.10
+	 */
+	public static Map<Object, CTTrackChange> deletedWithTheirField(List<Object> story) {
+		return PartlyDeletedField.goingWith(story);
 	}
 
 	/**

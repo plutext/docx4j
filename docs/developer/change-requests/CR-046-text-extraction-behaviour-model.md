@@ -1316,8 +1316,8 @@ HYPERLINK made a link of the rest.
 
 - **The rule.** Each `end` closes the last `begin` still open, in one story, over the runs the view reads. What is open where
   the story ends has no end, and is no field: not computed, no link, no `TextField`, and it hides nothing. What follows its
-  `begin` is text, and so is its code. An `end` tracked as deleted leaves its field without one in the accepted view, and
-  with one in the original.
+  `begin` is text, and so is its code. An `end` tracked as deleted takes its field with it in the accepted view (section 15);
+  it left the field without one until 2026-12-31.
 - **Measured** (Word 365, round `core-ts-field-no-end`, 2026-12-30: 16 shapes, each twice, all opened silently; PDF, text save
   and re-save agree). Word drops the field characters and makes the code and the stored result plain text:
   `before  = 1+1 9 same`. The specification says nothing. docx4j's default reading of the 16 is Word's text save, character
@@ -1325,7 +1325,7 @@ HYPERLINK made a link of the rest.
 - A `w:instrText` in the result of a field that has its end is text too (shape 10), unless it is in an outer field's code.
 - **Not measured: tracked changes.** Code is text only where no field of the document as stored has it as its code
   (`Extractor.noFieldsCode`). A real document deletes a REF in part, and Accept All leaves ` \* MERGEFORMAT ` with no field
-  round it; that is not shown, as before.
+  round it; that is not shown, as before. (Measured since: Word leaves nothing. Section 15.)
 - `Extractor.noEndsIn` pairs the field characters in a reading of the story for them alone, when its first field is met.
   Content read on its own (`Texts.of(pkg, paragraph)`) is paired over the whole story it is in, found by its parents.
 - `ListNumbers` leaves such a field out: it took the fields after it for nested ones, and counted none.
@@ -1356,3 +1356,10 @@ original view an equation's inserted text.
 - **Real documents:** of 12,947, 103 have tracked changes; none has this shape. In three a view differs from the resolved
   copy for other reasons, before and after: the leftover ` \* MERGEFORMAT ` of section 13, and blank paragraphs in two
   original views, not looked into.
+
+## 15. Addendum: a field deleted in part, in the views (built 2026-12-31)
+
+Word deletes a field whole where its begin or its end is deleted (round `wd116`, WD REQ-409); CR-043 section 19 has the rule
+and what was measured. The accepted view showed the result of such a field when only its begin or its end was deleted, and
+now shows nothing of it. Markup shows the result as deleted, with the author and date of the deletion that holds the mark.
+The original view was right. `ResolvedView.deletedWithTheirField` says what goes with such a field.

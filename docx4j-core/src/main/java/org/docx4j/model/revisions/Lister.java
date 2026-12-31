@@ -21,6 +21,7 @@ package org.docx4j.model.revisions;
 import java.lang.reflect.Field;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.EnumMap;
 import java.util.LinkedHashSet;
@@ -699,7 +700,9 @@ final class Lister {
 		// moved text is content Office JS cannot list (checks 16, 17), and is kept apart
 		boolean move = revision == Revision.MOVE_FROM || revision == Revision.MOVE_TO;
 		if (move) out.add(BREAK);
-		out.add(change(new RunT(revision, item, items), para, ctx));
+		RunT run = new RunT(revision, item, items);
+		if (revision == Revision.DEL) run.fields = deletedInPart(ctx.story, run.value);
+		out.add(change(run, para, ctx));
 		if (move) out.add(BREAK);
 		List<Object> nested = Trees.runItems(Trees.unwrap(item));
 		if (nested == null) return;
@@ -715,6 +718,19 @@ final class Lister {
 		} else {
 			for (Object token : inner) if (token != BREAK) out.add(token);
 		}
+	}
+
+	private Story fieldsOf;
+	private Map<Object, List<PartlyDeletedField>> fields;
+
+	/** The fields of a story with a mark in this {@code w:del} that are not deleted whole. */
+	private List<PartlyDeletedField> deletedInPart(Story story, Object del) {
+		if (story != fieldsOf) {
+			fields = PartlyDeletedField.in(story.root);
+			fieldsOf = story;
+		}
+		List<PartlyDeletedField> found = fields.get(del);
+		return found == null ? Collections.<PartlyDeletedField>emptyList() : found;
 	}
 
 	// --- content controls and fields inserted ------------------------------------------------------------

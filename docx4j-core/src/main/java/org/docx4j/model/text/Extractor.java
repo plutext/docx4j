@@ -1751,7 +1751,7 @@ final class Extractor {
 
 	private void run(R r, Paragraph para, RunState state) {
 		if (pairing != null) {
-			for (Object item : r.getContent()) pair(item, para, state);
+			for (Object item : r.getContent()) if (!removes(item)) pair(item, para, state);
 			return;
 		}
 		boolean hidden = isHiddenRun(r, para.p, para.cell);
@@ -1759,7 +1759,7 @@ final class Extractor {
 		TextRun saved = para.format;
 		para.format = formatOf(r, para.p, para.cell);
 		try {
-			for (Object item : r.getContent()) runItem(item, r, hidden, para, state);
+			for (Object item : r.getContent()) if (!removes(item)) runItem(item, r, hidden, para, withField(item, para, state));
 		} finally {
 			para.format = saved;
 		}
@@ -1767,6 +1767,17 @@ final class Extractor {
 			boolean mono = isMonospace(runFont(r, para.p, para.cell));
 			para.monospace = para.monospace == null ? mono : para.monospace && mono;
 		}
+	}
+
+	/** In markup, what is deleted with its field and not itself, by the story's items: found when a story's first run is read. */
+	private final Map<List<Object>, Map<Object, CTTrackChange>> goingWithField = new IdentityHashMap<List<Object>, Map<Object, CTTrackChange>>();
+
+	/** In {@code markup}, an item not deleted itself, of a field that is (REQ-409): marked as the field is. */
+	private RunState withField(Object item, Paragraph para, RunState state) {
+		if (view != TextView.MARKUP || mode != Mode.VIEW || state.revision != null) return state;
+		if (para.story.items == null) return state;
+		CTTrackChange deletion = goingWithField.computeIfAbsent(para.story.items, ResolvedView::deletedWithTheirField).get(unwrap(item));
+		return deletion == null ? state : state.withRevision(revision(deletion, TextRevision.Type.DELETION), false);
 	}
 
 	private static int textLength(TextBlock block) {

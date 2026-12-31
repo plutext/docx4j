@@ -145,6 +145,8 @@ public final class TrackedChange {
 		final Object item;
 		final List<Object> owner;
 		final CTTrackChange value;
+		/** For a deletion: the fields with a mark in it that are not deleted whole, which go whole when it is accepted. */
+		List<PartlyDeletedField> fields = Collections.emptyList();
 		RunT(Trees.Revision revision, Object item, List<Object> owner) {
 			this.revision = revision;
 			this.item = item;

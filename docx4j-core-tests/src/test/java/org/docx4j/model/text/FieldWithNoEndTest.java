@@ -131,10 +131,11 @@ public class FieldWithNoEndTest {
 		assertEquals("a  LISTNUM 7)\n1)\n2)\n", text(p(run("a "), BEGIN, code("LISTNUM"), SEPARATE, run("7)")) + list, update()));
 	}
 
+	/** Its end deleted, the field is deleted whole (REQ-409, {@link PartlyDeletedFieldTest}); it isn't one with no end. */
 	@Test public void theViewDecidesWhetherItHasAnEnd() throws Exception {
 		String body = p(run("A = "), BEGIN, code("= 1+1"), SEPARATE, run("9"),
 				"<w:del w:id=\"1\" w:author=\"A\" w:date=\"2025-01-01T00:00:00Z\">" + END + "</w:del>", run(" x")) + p(run("after"));
-		assertEquals("A = 9 x\nafter\n", text(body, update()));
+		assertEquals("A =  x\nafter\n", text(body, update()));
 		assertEquals("A = 2 x\nafter\n", text(body, update().view(TextView.ORIGINAL)));
 	}
 

@@ -125,7 +125,7 @@ docx4j's reading (D5), and the row is on §11's running list.
 | `w:del` nested in another author's `w:ins` | accepting the deletion removes the text for real | rejecting the deletion leaves the text, still inserted | 22 |
 | a **field** whose begin and end both lie in insertions (Word writes `w:ins` around begin + instruction and around end; separate and result plain) | keep it whole | **remove the whole field**, separate and result included | 30; C01 (PAGE), C16 (a hyperlink, which the object model inserts as a HYPERLINK field) (core-ts resolves it in halves and leaves a broken field: a defect it found) |
 | a deleted field (`w:del` around the whole field, `w:delInstrText`) | remove it whole | restore it, `w:delInstrText` to `w:instrText` | C02 |
-| a field straddling a revision's edge (begin or end alone in a revision) | the halves resolve as runs | the same | unmeasured (D5; not made in phase 0) |
+| a field straddling a revision's edge (begin or end alone in a revision) | a **deleted** begin or end takes the whole field (2026-12-31, §19); one inserted resolves as runs | the halves resolve as runs | deleted: measured, §19; inserted: unmeasured (D5; not made in phase 0) |
 | **moves**: `w:moveFrom`/`w:moveTo`, the four range markers, the moved marks | either half accepts the whole move: the destination unwrapped, the source removed, content and mark; all four markers go | either half rejects the whole move, mirrored | 16-18 |
 | move pairing | by `w:name` on the two range starts; each start pairs with its end by id; a half belongs to the move whose start of its side is open where it stands | | 18 |
 | edited move | accept leaves text typed inside it (`w:ins`) and deletions nested in it pending | removes everything in the destination's range, typed text and nested deletions too, and restores the source plain (the Conflict dialog's default, "Keep original location text") | 20 |
@@ -940,3 +940,33 @@ How often a branch ends in a tracked mark is not counted. The portfolio could co
 - Tests: the shapes as `TrackedChangesTest` cases, read in each mode; `ViewAgreementTest` walks them; Word's saves as
   fixtures if D10 runs.
 - Hand-offs: core-ts and docx4j-python are told the rule (core-ts walks no unchosen branch, §2). CHANGELOG.
+
+## 19. Fields deleted in part (31 December 2026)
+
+Jason: "fix both". A Word round measured what §3.2 had as unmeasured.
+
+**A field deleted in part** (round `wd116`, Word 16.0.20326.20440, five files, each accepted and rejected through Office JS;
+the specification's REQ-409). Word lists one change over the field and takes or keeps the field whole:
+
+| deleted | Accept All leaves | docx4j left (17.3.9 too) |
+|---|---|---|
+| `begin`, code, `separate`, result and `end`, but not ` \* MERGEFORMAT ` | nothing | the leftover code, which Word then shows as text |
+| `end` alone | nothing | the field with no end |
+| `begin` alone | nothing | the code, the result and an end |
+| part of the code | the field | the same |
+
+Reject All keeps the field in each, as docx4j did.
+
+- **The rule** (`PartlyDeletedField`): accepting a `w:del` that holds a complex field's begin or end takes the rest of that
+  field, where something in it isn't deleted. One change accepted on its own, or by a filter, does so too. A field deleted
+  whole resolves as before. The listing and its counts are as they were.
+- **A field over several paragraphs** was not measured. Of one whose begin and end are both deleted, only the code goes;
+  what is not deleted of its result stays. One of 103 real documents with tracked changes has that shape: its leftover
+  ` \* MERGEFORMAT ` is gone. With only one of its marks deleted, such a field is left as it was.
+- **Views:** the accepted view leaves the field out, and markup marks its result deleted (CR-046 section 15).
+- Not measured: `separate` alone; a begin or end alone inserted, or moved.
+
+**Checks.** All 10 results of `wd116` equal Word's. Over 8,000 random documents no view
+departs from its resolved copy that didn't before, but one, by a blank line: where a paragraph with a deleted mark is
+emptied by a later step, before a content control, an empty paragraph is left (an older fault: 68 of the second 4,000).
+Tests: `PartlyDeletedFieldTest`.

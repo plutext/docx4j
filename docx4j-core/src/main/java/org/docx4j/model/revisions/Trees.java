@@ -230,6 +230,13 @@ final class Trees {
 				|| v instanceof CTCustomXmlRow || v instanceof CTCustomXmlCell;
 	}
 
+	/** A marker with no content of its own: a bookmark's, a comment's range's, a permission's, a proofing mark. */
+	static boolean isRangeMarker(Object item) {
+		String name = name(item);
+		return name.endsWith("RangeStart") || name.endsWith("RangeEnd") || "bookmarkStart".equals(name)
+				|| "bookmarkEnd".equals(name) || "permStart".equals(name) || "permEnd".equals(name) || "proofErr".equals(name);
+	}
+
 	// --- text ------------------------------------------------------------------------------------
 
 	enum View {

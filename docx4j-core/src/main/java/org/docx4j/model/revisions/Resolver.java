@@ -86,7 +86,7 @@ final class Resolver {
 	}
 
 	/** One resolution: the change, and where what it removes is recorded. */
-	private static final class Op {
+	static final class Op {
 		final TrackedChange change;
 		final Removals removals;
 		final Story story;
@@ -140,6 +140,8 @@ final class Resolver {
 				if (t.revision == Revision.DEL || t.revision == Revision.MOVE_FROM) restoreDeleted(t.item, t.owner);
 				else unwrap(t.item, t.owner);
 			} else {
+				// a field with a mark in it that is not deleted whole goes whole (REQ-409)
+				if (t.revision == Revision.DEL) for (PartlyDeletedField field : t.fields) field.remove(this, t.value);
 				removeRevision(t.item, t.owner);
 			}
 		}
@@ -530,7 +532,7 @@ final class Resolver {
 			int i = Trees.indexOf(container, para.item);
 			if (i < 0) return;
 			int j = i + 1;
-			while (j < container.size() && isMarker(container.get(j))) j++;
+			while (j < container.size() && Trees.isRangeMarker(container.get(j))) j++;
 			Object nextItem = j < container.size() ? container.get(j) : null;
 			if (!(Trees.unwrap(nextItem) instanceof P)) {
 				Object nextValue = Trees.unwrap(nextItem);
@@ -598,15 +600,8 @@ final class Resolver {
 
 		/** Whether anything but range markers is left in the paragraph (a run, a control, a drawing: whatever a join would carry). */
 		private boolean hasTextOrContent(P p) {
-			for (Object o : p.getContent()) if (!isMarker(o)) return true;
+			for (Object o : p.getContent()) if (!Trees.isRangeMarker(o)) return true;
 			return false;
-		}
-
-		private boolean isMarker(Object item) {
-			String name = Trees.name(item);
-			return name.endsWith("RangeStart") || name.endsWith("RangeEnd") || "bookmarkStart".equals(name)
-					|| "bookmarkEnd".equals(name) || "permStart".equals(name) || "permEnd".equals(name)
-					|| "proofErr".equals(name);
 		}
 	}
 
