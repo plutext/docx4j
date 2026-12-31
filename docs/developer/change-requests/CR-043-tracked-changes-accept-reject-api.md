@@ -998,7 +998,8 @@ Tests: `PartlyDeletedFieldTest`, `RejectedLastParagraphTest`.
 paragraph go where one author deleted it. With its mark deleted by one author and its text by another, or its text inserted
 and then deleted, the mark is a change of its own, resolved while the text was still there, and the paragraph stayed, empty. It is now
 judged again once the rest is resolved (`Resolver.settleBeforeControl`), and so for an insertion rejected (found by
-docx4j-core-ts, which has the same). Inferred from the one-author case: Word hasn't been asked about two authors.
+docx4j-core-ts, which has the same). Word does the same with two authors: all 10 results of round `cr043-tw1` equal docx4j's, a
+table next as well as a control, and an insertion rejected.
 
 - The views count a kept insertion whose text is all deleted as empty, as the resolved copy does.
 - A run of a partly deleted field left an empty `w:r` where the insertion it was in had already been accepted: gone.

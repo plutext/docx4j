@@ -494,6 +494,9 @@ and `hindiNumbers`; `hebrew1` has the 15/16 exceptions and no gershayim.
 `cardinalText`/`ordinalText` capitalise every word (Twenty-One, One
 Hundred First), which is the shape Word gives list labels; the CARDTEXT
 field switch, which shares nothing with this code, lower-cases them.
+(Corrected 2027-01-01: that was not measured, and is wrong; Word has a
+capital on the first word only, and no ฆ in `thaiLetters`.  See the
+progress log.)
 `LabelFormatterTest` is the table (120 rows).
 
 ### Phase 2 — `w:lvlRestart`
@@ -725,10 +728,31 @@ per-read "counter: n" line is gone).  `package-info.java` written.
   `w:isLgl` writes the level's own number in decimal where that is upperLetter
   (0.0, 0.1, 1.0), as well as those it inherits; decimalZero keeps its own (the
   built-in Article / Section list).  Its own lowerLetter and roman weren't
-  asked, and keep theirs.  Every line of `zero-inherited` is now Word's but for
-  a space Word's text has in place of a letter's 0.  Not done: the 29 formats
-  docx4j has no formatter for (hebrew2, aiueo, ganada, ideographDigital, ...)
+  asked, and keep theirs (next entry).  Every line of `zero-inherited` is now Word's but for
+  a space Word's text has in place of a letter's 0.  Not done: the formats
+  docx4j has no formatter for (hebrew2, aiueo, ganada, ...)
   count in decimal, and Word's `w:start w:val="-1"` has no label.
+- 2027-01-01 (17.3.10): `w:isLgl` and four formats, from three Word rounds.
+  - `cr043-tw1`: `w:isLgl` writes every number in the label in decimal, the
+    level's own too, in all the formats asked (14 of its own, 5 inherited), but
+    a decimalZero one, which stays as it is, inherited as well (01.1.).  A
+    level's own none, bullet and custom weren't asked, and stay.  All 138 lines
+    equal Word's.
+  - docx4j-core-ts's `core-ts-number-formats` (values to 32766): chineseCounting
+    is 十, 十一, ..., then digit by digit from 100; thaiLetters has 41 letters,
+    no ฆ; lowerLetter and thaiLetters start again after each letter has been
+    repeated 30 times, hebrew1 after 392.  All 1,374 labels of the six formats
+    asked that docx4j has are equal.  upperLetter is taken to be as lowerLetter.
+    Added from the same round: taiwaneseCountingThousand,
+    ideographLegalTraditional and ideographDigital, which docx4j wrote in
+    decimal (all 1,038 labels equal).  Of 3.24 million public documents 20,835,
+    6,541 and 3,623 define a level in them; its other 27 formats are rarer, or
+    mostly defined at lower levels, and wait.
+    Not measured past 2 or 28: chineseCountingThousand, chineseLegalSimplified,
+    russianLower, russianUpper, arabicAlpha.
+  - Its `core-ts-language`: cardinalText and ordinalText have one capital, on
+    the first word (84 values equal).  Word uses the words of the paragraph's
+    language; docx4j has English only.  `\* FirstCap` leaves the rest as it is.
 
 ## Risks
 

@@ -374,8 +374,8 @@ public class ListNumberingDefinition {
         
         /* w:isLgl at *any* level, and applied to every level the format string
          * displays *above* this one - Word's "Legal style numbering": the levels this
-         * number inherits are shown in decimal whatever their own w:numFmt, while this
-         * level keeps its own, unless that is upperLetter (Word's built-in Article/Section numbering, whose ilvl 1
+         * number inherits are shown in decimal whatever their own w:numFmt, and so is
+         * this level's own number; but a decimalZero one stays as it is, wherever it is (Word's built-in Article/Section numbering, whose ilvl 1
          * is decimalZero with w:isLgl, prints "Section 1.01" - IsLglTest).  Until
          * 17.1.0 it was honoured at ilvl 1 alone: measured on a document whose
          * abstractNum carries <w:isLgl/> at ilvl 1, 2 and 3 with w:lvlText "%1.%2." and
@@ -442,7 +442,7 @@ public class ListNumberingDefinition {
          * format a level using the w:numFmt specified in that level.
          * w:isLgl overrides that behaviour for the levels this number
          * *inherits*: each of them is shown in decimal, whatever its own
-         * w:numFmt, while the level carrying w:isLgl keeps its own but for upperLetter (which
+         * w:numFmt, and so is the number of the level carrying w:isLgl, but a decimalZero one keeps its format (which
          * is why the example prints "Section 1.01" and not "Section 1.1").
          * Measured at ilvl 2 and 3 as well as at ilvl 1 (@since 17.1.0;
          * before, it was read at ilvl 1 only).
@@ -471,12 +471,10 @@ public class ListNumberingDefinition {
                     // as it turns out, in the format String, the level is 1-based
                     int levelId =  Integer.parseInt(formatStringLevel) - 1;
                     ListLevel lvl = this.levels.get( Integer.toString(levelId) );
-                    if (isLegal && (levelId < thisLevel
-                    		|| (levelId == thisLevel && lvl.getNumFmt() == NumberFormat.UPPER_LETTER))) {
+                    if (isLegal && levelId <= thisLevel && isDecimalInLegal(lvl.getNumFmt(), levelId < thisLevel)) {
                     	// Special case: Use normal decimal numbering, for every level
                     	// above this one (@since 17.1.0; ilvl 0 only before), and for this
-                    	// one's own number in capital letters: 1.1. and not 1.A. (@since 17.3.10;
-                    	// Word round wd116, which didn't ask about its lowerLetter or roman)
+                    	// one's own number: 1.1. and not 1.A. or 1.i. (@since 17.3.10)
                     	result.append(lvl.getCurrentValueUnformatted(state) );
 
                     } else {
@@ -493,6 +491,16 @@ public class ListNumberingDefinition {
         }
 
         return result.toString();
+    }
+
+    /**
+     * Whether {@code w:isLgl} writes a number of this format in decimal: every format it was asked with but
+     * decimalZero, which Word leaves as it is, inherited or the level's own (rounds wd116 and cr043-tw1).  A level's
+     * own none, bullet or custom format wasn't measured, and is left too.
+     */
+    private static boolean isDecimalInLegal(NumberFormat numFmt, boolean inherited) {
+    	if (numFmt == NumberFormat.DECIMAL_ZERO) return false;
+    	return inherited || (numFmt != NumberFormat.NONE && numFmt != NumberFormat.BULLET && numFmt != NumberFormat.CUSTOM);
     }
 
     /**

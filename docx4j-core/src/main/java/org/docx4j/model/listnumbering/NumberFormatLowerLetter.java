@@ -8,6 +8,6 @@ package org.docx4j.model.listnumbering;
 public class NumberFormatLowerLetter extends NumberFormatAlphabet
 {
 	public NumberFormatLowerLetter() {
-		super("abcdefghijklmnopqrstuvwxyz");
+		super("abcdefghijklmnopqrstuvwxyz", 30); // zzz... (780), then a again, as Word
 	}
 }

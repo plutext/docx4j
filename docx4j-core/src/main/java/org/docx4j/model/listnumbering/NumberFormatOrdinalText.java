@@ -20,7 +20,7 @@ package org.docx4j.model.listnumbering;
 
 /**
  * {@code w:numFmt ordinalText}: First, Second, Third, ... Twelfth, Twentieth,
- * Twenty-First, One Hundredth, One Hundred First, One Thousandth.  The cardinal
+ * Twenty-first, One hundredth, One hundred first, One thousandth.  The cardinal
  * words with the last word made ordinal.
  *
  * @since 17.2.0
@@ -41,7 +41,7 @@ public class NumberFormatOrdinalText extends LabelFormatter {
 		int cut = Math.max(cardinal.lastIndexOf(' '), cardinal.lastIndexOf('-'));
 		String head = cut < 0 ? "" : cardinal.substring(0, cut + 1);
 		String last = cardinal.substring(cut + 1);
-		return head + ordinalWord(last);
+		return NumberFormatCardinalText.sentence(head + ordinalWord(last));
 	}
 
 	private static String ordinalWord(String word) {

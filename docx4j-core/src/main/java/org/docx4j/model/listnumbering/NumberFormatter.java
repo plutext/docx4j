@@ -71,9 +71,11 @@ public class NumberFormatter {
 		register(NumberFormat.THAI_LETTERS, NumberFormatAlphabet.THAI_LETTERS);
 		register(NumberFormat.HEBREW_1, new NumberFormatHebrew1());
 		register(NumberFormat.JAPANESE_COUNTING, new NumberFormatJapaneseCounting("\u3007"));
-		// These two are the same in Chinese but for 0 (Word round wd116)
-		register(NumberFormat.CHINESE_COUNTING, new NumberFormatChineseLower("\u25CB"));
+		register(NumberFormat.CHINESE_COUNTING, new NumberFormatChineseCounting());
 		register(NumberFormat.CHINESE_COUNTING_THOUSAND, new NumberFormatChineseLower("\u3007"));
+		register(NumberFormat.TAIWANESE_COUNTING_THOUSAND, NumberFormatChineseTraditional.COUNTING_THOUSAND);
+		register(NumberFormat.IDEOGRAPH_LEGAL_TRADITIONAL, NumberFormatChineseTraditional.LEGAL);
+		register(NumberFormat.IDEOGRAPH_DIGITAL, NumberFormatDigits.IDEOGRAPH);
 		// This one means use upper Chinese number characters
 		register(NumberFormat.CHINESE_LEGAL_SIMPLIFIED, new NumberFormatChineseUpper());
 		// These two are the same, just to adapt to documents in Chinese

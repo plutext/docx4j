@@ -122,7 +122,10 @@ Changes in Version 17.3.10
   - API: `Lvl.getNumFmt()` is null for a level in Word's form, where it was the Fallback's decimal; `ListLevel.numFmt(lvl)` gives the one Word reads. To set another format on such a level, clear the other: `lvl.setAlternateContent(null)`.
 - A list in the `japaneseCounting` format is numbered 一, 二, 三, ... as in Word; it was 1, 2, 3.
 - A list's 0 in `japaneseCounting` and `chineseCountingThousand` is 〇, and in `chineseCounting` ○, as in Word.
-- Legal style numbering (`w:isLgl`) writes a level's own number in decimal where the level is in capital letters, as Word does: 1.1, not 1.A.
+- Legal style numbering (`w:isLgl`) writes every number of the label in decimal, the level's own too, as Word does: 1.1, not 1.A or 1.i. A `decimalZero` number stays as it is, inherited too: 01.1, where it was 1.1.
+- Lists in `chineseCounting` are numbered 十, 十一, ... and from 100 一○○, 一○一, as in Word; they were 一十, 一十一, 一百. Those in `thaiLetters` no longer have ฆ, which put every label from the fourth one letter out. As in Word, letters start again after 780 items, and `hebrew1` after 392.
+- Lists in `taiwaneseCountingThousand` (一, ... 十, 十一, 一百零一), `ideographLegalTraditional` (壹, 貳, 壹拾) and `ideographDigital` (一, 一〇) are numbered so, as in Word; they were 1, 2, 3.
+- `cardinalText` and `ordinalText` labels have a capital on the first word only, as in Word: Twenty-one, One hundred first; they were Twenty-One, One Hundred First.
 
 ### CSS lengths (`org.docx4j.model.properties`, as docx4j-ImportXHTML uses them)
 - Every length property reads in, cm, mm, pt, pc and px, exactly. em is 12pt and ex 6pt outside `font-size`, rem the document's default size; `font-size` in % is of that size too (CR-102).

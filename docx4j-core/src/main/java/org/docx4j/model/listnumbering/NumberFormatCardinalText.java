@@ -39,10 +39,15 @@ public class NumberFormatCardinalText extends LabelFormatter {
 		if (in < 0) {
 			throw new NumberFormatException("No words for " + in);
 		}
-		return words(in);
+		return sentence(words(in));
 	}
 
-	/** The cardinal words for n >= 0, in groups of three digits from the top. */
+	/** With a capital on the first word only: Twenty-one, One hundred first. */
+	static String sentence(String words) {
+		return words.substring(0, 1) + words.substring(1).toLowerCase(java.util.Locale.ROOT);
+	}
+
+	/** The cardinal words for n >= 0, each with a capital, in groups of three digits from the top. */
 	static String words(int n) {
 		if (n < 20) return ONES[n];
 		StringBuilder sb = new StringBuilder();

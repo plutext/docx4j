@@ -21,7 +21,7 @@ package org.docx4j.model.listnumbering;
 /**
  * A decimal label written in another script's digits: {@code decimalFullWidth}
  * (１２), {@code thaiNumbers} (๑๒), {@code hindiNumbers}
- * (१२).  Ten digit characters, 0 to 9, replace the ASCII ones.
+ * (१२), {@code ideographDigital} (一二).  Ten digit characters, 0 to 9, replace the ASCII ones.
  *
  * @since 17.2.0
  */
@@ -33,6 +33,9 @@ public class NumberFormatDigits extends LabelFormatter {
 	public static final NumberFormatDigits THAI = new NumberFormatDigits("๐๑๒๓๔๕๖๗๘๙");
 	/** {@code hindiNumbers} (Devanagari digits). */
 	public static final NumberFormatDigits HINDI = new NumberFormatDigits("०१२३४५६७८९");
+
+	/** {@code ideographDigital}: 一〇 (10).  @since 17.3.10 */
+	public static final NumberFormatDigits IDEOGRAPH = new NumberFormatDigits("〇一二三四五六七八九");
 
 	private final String digits;
 

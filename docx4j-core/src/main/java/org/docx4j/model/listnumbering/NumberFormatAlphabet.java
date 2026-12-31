@@ -25,7 +25,8 @@ package org.docx4j.model.listnumbering;
  * alphabet is given as the letters in order; the Cyrillic, Arabic and Thai
  * instances are the letter sets Word's own labels use, which leave out some
  * letters of each script (Russian has no ё, й, ъ, ы, ь;
- * Thai omits the two obsolete consonants ฃ and ฅ).
+ * Thai omits the two obsolete consonants ฃ and ฅ, and ฆ).  Word repeats a letter up to 30
+ * times, then starts again from the first; so do the instances it was measured with.
  *
  * @since 17.2.0
  */
@@ -40,9 +41,9 @@ public class NumberFormatAlphabet extends LabelFormatter {
 	/** {@code arabicAlpha}: the 28 letters in alphabetical (hija'i) order. */
 	public static final NumberFormatAlphabet ARABIC_ALPHA = new NumberFormatAlphabet(
 			"أبتثجحخدذرزسشصضطظعغفقكلمنهوي");
-	/** {@code thaiLetters}: the 42 consonants in use. */
+	/** {@code thaiLetters}: 41 consonants, as Word has them. */
 	public static final NumberFormatAlphabet THAI_LETTERS = new NumberFormatAlphabet(
-			"กขคฆงจฉชซฌญฎฏฐฑฒณดตถทธนบปผฝพฟภมยรลวศษสหฬอฮ");
+			"กขคงจฉชซฌญฎฏฐฑฒณดตถทธนบปผฝพฟภมยรลวศษสหฬอฮ", 30);
 
 	/** The Turkish alphabet, Word's custom format {@code a, ç, ĝ, ...}.  Word repeats a letter up to 30
 	 *  times, then starts again (measured, CR-088).  @since 17.3.10 */
@@ -60,7 +61,7 @@ public class NumberFormatAlphabet extends LabelFormatter {
 		this(letters, 0);
 	}
 
-	private NumberFormatAlphabet(String letters, int maxRepeats) {
+	NumberFormatAlphabet(String letters, int maxRepeats) {
 		this.letters = letters;
 		this.maxRepeats = maxRepeats;
 	}

@@ -21,7 +21,7 @@ package org.docx4j.model.listnumbering;
 /**
  * {@code w:numFmt hebrew1}: Hebrew letters as numerals, א ב ג ... י (10),
  * יא (11), טו and טז for 15 and 16 (never יה or
- * יו), כ (20), ק (100) ... ת (400), and ת repeated above that.
+ * יו), כ (20), ק (100) ... שצב (392), and from א again after that, as in Word.
  * No geresh or gershayim, as in Word's labels.
  *
  * @since 17.2.0
@@ -32,7 +32,7 @@ public class NumberFormatHebrew1 extends LabelFormatter {
 			'ח', 'ט' };
 	private static final char[] TENS = { 'י', 'כ', 'ל', 'מ', 'נ', 'ס', 'ע',
 			'פ', 'צ' };
-	private static final char[] HUNDREDS = { 'ק', 'ר', 'ש', 'ת' };
+	private static final char[] HUNDREDS = { 'ק', 'ר', 'ש' };
 
 	@Override
 	public String format(int in) {
@@ -40,8 +40,7 @@ public class NumberFormatHebrew1 extends LabelFormatter {
 			throw new NumberFormatException("No Hebrew numeral for " + in);
 		}
 		StringBuilder sb = new StringBuilder();
-		int n = in;
-		while (n >= 400) { sb.append('ת'); n -= 400; }
+		int n = (in - 1) % 392 + 1;
 		if (n >= 100) { sb.append(HUNDREDS[n / 100 - 1]); n %= 100; }
 		if (n == 15) return sb.append("טו").toString();
 		if (n == 16) return sb.append("טז").toString();

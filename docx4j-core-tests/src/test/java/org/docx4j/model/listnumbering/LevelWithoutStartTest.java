@@ -30,7 +30,7 @@ import org.junit.Test;
 
 /**
  * A level with no {@code w:start} counts from 0, and a 0 in letters or roman has no numeral: every
- * expected label is Word 365's (round cr033-l, 2026-12-31; the other formats and w:isLgl, round wd116, the same day).
+ * expected label is Word 365's (round cr033-l, 2026-12-31; the other formats and w:isLgl, rounds wd116 and cr043-tw1).
  */
 public class LevelWithoutStartTest {
 
@@ -126,8 +126,14 @@ public class LevelWithoutStartTest {
 		assertEquals(". 0.0. 0.1. A. 1.0.", labels(legal("upperLetter", "upperLetter", 0), "", 0, 1, 1, 0, 1));
 		assertEquals("A. 1.1. 1.2.", labels(legal("upperLetter", "upperLetter", 1), "", 0, 1, 1));
 		assertEquals("without it", "A. A.A. A.B.", labels(legal("upperLetter", "upperLetter", 1).replace("<w:isLgl/>", ""), "", 0, 1, 1));
-		// the built-in Article / Section list
+		for (String fmt : new String[] { "lowerLetter", "upperRoman", "lowerRoman", "ordinal", "cardinalText", "ordinalText", "numberInDash",
+				"russianUpper", "chicago", "decimalEnclosedCircle", "chineseCounting" }) {
+			assertEquals(fmt, "I. 1.1. 1.2.", labels(legal("upperRoman", fmt, 1), "", 0, 1, 1));
+		}
+		// decimalZero stays, its own (the built-in Article / Section list) or inherited
 		assertEquals("I. 1.01. 1.02.", labels(legal("upperRoman", "decimalZero", 1), "", 0, 1, 1));
+		assertEquals("01. 01.1. 01.2.", labels(legal("decimalZero", "decimal", 1), "", 0, 1, 1));
+		assertEquals("one level", "1. 2.", labels(legal("lowerRoman", "decimal", 1).replaceFirst("<w:lvlText", "<w:isLgl/><w:lvlText"), "", 0, 0));
 	}
 
 	@Test

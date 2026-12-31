@@ -45,6 +45,7 @@ public class LabelFormatterTest {
 
 		{ LOWER_LETTER, 1, "a" }, { LOWER_LETTER, 26, "z" }, { LOWER_LETTER, 27, "aa" }, { LOWER_LETTER, 28, "bb" },
 		{ LOWER_LETTER, 52, "zz" }, { LOWER_LETTER, 53, "aaa" }, { LOWER_LETTER, 0, "0" },
+		{ LOWER_LETTER, 781, "a" }, { LOWER_LETTER, 807, "aa" }, // Word starts again after 780
 		{ UPPER_LETTER, 1, "A" }, { UPPER_LETTER, 26, "Z" }, { UPPER_LETTER, 27, "AA" }, { UPPER_LETTER, 28, "BB" },
 
 		{ ORDINAL, 1, "1st" }, { ORDINAL, 2, "2nd" }, { ORDINAL, 3, "3rd" }, { ORDINAL, 4, "4th" },
@@ -53,21 +54,21 @@ public class LabelFormatterTest {
 		{ ORDINAL, 112, "112th" }, { ORDINAL, 113, "113th" },
 
 		{ CARDINAL_TEXT, 0, "Zero" }, { CARDINAL_TEXT, 1, "One" }, { CARDINAL_TEXT, 10, "Ten" },
-		{ CARDINAL_TEXT, 13, "Thirteen" }, { CARDINAL_TEXT, 20, "Twenty" }, { CARDINAL_TEXT, 21, "Twenty-One" },
-		{ CARDINAL_TEXT, 99, "Ninety-Nine" }, { CARDINAL_TEXT, 100, "One Hundred" },
-		{ CARDINAL_TEXT, 101, "One Hundred One" }, { CARDINAL_TEXT, 110, "One Hundred Ten" },
-		{ CARDINAL_TEXT, 1000, "One Thousand" }, { CARDINAL_TEXT, 1001, "One Thousand One" },
-		{ CARDINAL_TEXT, 1234, "One Thousand Two Hundred Thirty-Four" },
-		{ CARDINAL_TEXT, 2000000, "Two Million" },
+		{ CARDINAL_TEXT, 13, "Thirteen" }, { CARDINAL_TEXT, 20, "Twenty" }, { CARDINAL_TEXT, 21, "Twenty-one" },
+		{ CARDINAL_TEXT, 99, "Ninety-nine" }, { CARDINAL_TEXT, 100, "One hundred" },
+		{ CARDINAL_TEXT, 101, "One hundred one" }, { CARDINAL_TEXT, 110, "One hundred ten" },
+		{ CARDINAL_TEXT, 1000, "One thousand" }, { CARDINAL_TEXT, 1001, "One thousand one" },
+		{ CARDINAL_TEXT, 1234, "One thousand two hundred thirty-four" },
+		{ CARDINAL_TEXT, 2000000, "Two million" },
 
 		{ ORDINAL_TEXT, 1, "First" }, { ORDINAL_TEXT, 2, "Second" }, { ORDINAL_TEXT, 3, "Third" },
 		{ ORDINAL_TEXT, 4, "Fourth" }, { ORDINAL_TEXT, 5, "Fifth" }, { ORDINAL_TEXT, 8, "Eighth" },
 		{ ORDINAL_TEXT, 9, "Ninth" }, { ORDINAL_TEXT, 11, "Eleventh" }, { ORDINAL_TEXT, 12, "Twelfth" },
 		{ ORDINAL_TEXT, 13, "Thirteenth" }, { ORDINAL_TEXT, 19, "Nineteenth" }, { ORDINAL_TEXT, 20, "Twentieth" },
-		{ ORDINAL_TEXT, 21, "Twenty-First" }, { ORDINAL_TEXT, 30, "Thirtieth" }, { ORDINAL_TEXT, 42, "Forty-Second" },
-		{ ORDINAL_TEXT, 100, "One Hundredth" }, { ORDINAL_TEXT, 101, "One Hundred First" },
-		{ ORDINAL_TEXT, 112, "One Hundred Twelfth" }, { ORDINAL_TEXT, 120, "One Hundred Twentieth" },
-		{ ORDINAL_TEXT, 1000, "One Thousandth" }, { ORDINAL_TEXT, 1001, "One Thousand First" },
+		{ ORDINAL_TEXT, 21, "Twenty-first" }, { ORDINAL_TEXT, 30, "Thirtieth" }, { ORDINAL_TEXT, 42, "Forty-second" },
+		{ ORDINAL_TEXT, 100, "One hundredth" }, { ORDINAL_TEXT, 101, "One hundred first" },
+		{ ORDINAL_TEXT, 112, "One hundred twelfth" }, { ORDINAL_TEXT, 120, "One hundred twentieth" },
+		{ ORDINAL_TEXT, 1000, "One thousandth" }, { ORDINAL_TEXT, 1001, "One thousand first" },
 
 		{ HEX, 1, "1" }, { HEX, 10, "A" }, { HEX, 255, "FF" }, { HEX, 256, "100" },
 		{ CHICAGO, 1, "*" }, { CHICAGO, 2, "\u2020" }, { CHICAGO, 3, "\u2021" }, { CHICAGO, 4, "\u00a7" },
@@ -81,12 +82,13 @@ public class LabelFormatterTest {
 		{ RUSSIAN_LOWER, 1, "\u0430" }, { RUSSIAN_LOWER, 10, "\u043a" }, { RUSSIAN_LOWER, 28, "\u044f" },
 		{ RUSSIAN_LOWER, 29, "\u0430\u0430" }, { RUSSIAN_UPPER, 1, "\u0410" }, { RUSSIAN_UPPER, 30, "\u0411\u0411" },
 		{ ARABIC_ALPHA, 1, "\u0623" }, { ARABIC_ALPHA, 28, "\u064a" }, { ARABIC_ALPHA, 29, "\u0623\u0623" },
-		{ THAI_LETTERS, 1, "\u0e01" }, { THAI_LETTERS, 42, "\u0e2e" }, { THAI_LETTERS, 43, "\u0e01\u0e01" },
+		{ THAI_LETTERS, 1, "\u0e01" }, { THAI_LETTERS, 4, "\u0e07" }, { THAI_LETTERS, 41, "\u0e2e" },
+		{ THAI_LETTERS, 42, "\u0e01\u0e01" }, { THAI_LETTERS, 1231, "\u0e01" },
 
 		{ HEBREW_1, 1, "\u05d0" }, { HEBREW_1, 10, "\u05d9" }, { HEBREW_1, 11, "\u05d9\u05d0" },
 		{ HEBREW_1, 15, "\u05d8\u05d5" }, { HEBREW_1, 16, "\u05d8\u05d6" }, { HEBREW_1, 17, "\u05d9\u05d6" },
 		{ HEBREW_1, 20, "\u05db" }, { HEBREW_1, 99, "\u05e6\u05d8" }, { HEBREW_1, 100, "\u05e7" },
-		{ HEBREW_1, 400, "\u05ea" }, { HEBREW_1, 500, "\u05ea\u05e7" }, { HEBREW_1, 999, "\u05ea\u05ea\u05e7\u05e6\u05d8" },
+		{ HEBREW_1, 392, "\u05e9\u05e6\u05d1" }, { HEBREW_1, 393, "\u05d0" }, { HEBREW_1, 499, "\u05e7\u05d6" }, { HEBREW_1, 1000, "\u05e8\u05d8\u05d6" },
 		{ HEBREW_1, 0, "0" },
 
 		{ DECIMAL_ENCLOSED_CIRCLE, 1, "\u2460" }, { DECIMAL_ENCLOSED_CIRCLE, 20, "\u2473" },
@@ -99,7 +101,19 @@ public class LabelFormatterTest {
 		{ JAPANESE_COUNTING, 11000, "\u4e00\u4e07\u4e00\u5343" }, { JAPANESE_COUNTING, 0, "\u3007" },
 		// a 0, round wd116
 		{ CHINESE_COUNTING, 0, "\u25cb" }, { CHINESE_COUNTING_THOUSAND, 0, "\u3007" }, { CHINESE_LEGAL_SIMPLIFIED, 0, "\u96f6" },
-		{ CHINESE_COUNTING, 10002, "\u4e00\u4e07\u4e8c" },
+		{ CHINESE_COUNTING, 10, "\u5341" }, { CHINESE_COUNTING, 19, "\u5341\u4e5d" }, { CHINESE_COUNTING, 20, "\u4e8c\u5341" },
+		{ CHINESE_COUNTING, 99, "\u4e5d\u5341\u4e5d" }, { CHINESE_COUNTING, 100, "\u4e00\u25cb\u25cb" },
+		{ CHINESE_COUNTING, 101, "\u4e00\u25cb\u4e00" }, { CHINESE_COUNTING, 1000, "\u4e00\u25cb\u25cb\u25cb" },
+		{ CHINESE_COUNTING_THOUSAND, 101, "\u4e00\u767e\u96f6\u4e00" },
+
+		// Word's labels, docx4j-core-ts's round core-ts-number-formats
+		{ TAIWANESE_COUNTING_THOUSAND, 0, "\u96f6" }, { TAIWANESE_COUNTING_THOUSAND, 10, "\u5341" }, { TAIWANESE_COUNTING_THOUSAND, 11, "\u5341\u4e00" },
+		{ TAIWANESE_COUNTING_THOUSAND, 20, "\u4e8c\u5341" }, { TAIWANESE_COUNTING_THOUSAND, 101, "\u4e00\u767e\u96f6\u4e00" },
+		{ TAIWANESE_COUNTING_THOUSAND, 110, "\u4e00\u767e\u4e00\u5341" }, { TAIWANESE_COUNTING_THOUSAND, 1010, "\u4e00\u5343\u96f6\u4e00\u5341" },
+		{ TAIWANESE_COUNTING_THOUSAND, 10100, "\u4e00\u842c\u96f6\u4e00\u767e" },
+		{ IDEOGRAPH_LEGAL_TRADITIONAL, 0, "\u96f6" }, { IDEOGRAPH_LEGAL_TRADITIONAL, 3, "\u53c3" }, { IDEOGRAPH_LEGAL_TRADITIONAL, 10, "\u58f9\u62fe" },
+		{ IDEOGRAPH_LEGAL_TRADITIONAL, 101, "\u58f9\u4f70\u96f6\u58f9" }, { IDEOGRAPH_LEGAL_TRADITIONAL, 1000, "\u58f9\u4edf" },
+		{ IDEOGRAPH_DIGITAL, 0, "\u3007" }, { IDEOGRAPH_DIGITAL, 10, "\u4e00\u3007" }, { IDEOGRAPH_DIGITAL, 101, "\u4e00\u3007\u4e00" },
 
 		// no formatter registered: the decimal label
 		{ JAPANESE_LEGAL, 7, "7" }, { KOREAN_DIGITAL, 3, "3" },
