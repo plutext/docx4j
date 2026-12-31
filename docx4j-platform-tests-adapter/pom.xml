@@ -10,10 +10,11 @@
 		docx4j's adapter for open-agreements/docx-platform-tests (adapter protocol version 1): one
 		operation on one docx, as a command line. Not in the reactor; not deployed. It builds against
 		docx4j ${docx4j.version} from Maven Central, so that the suite measures what users have:
-		-Ddocx4j.version=... measures another release.
+		-Ddocx4j.version=... measures another release (17.3.10 or later: the adapter uses its API).
+		Until 17.3.10 is released this names its snapshot, from the local repository.
 	</description>
 	<properties>
-		<docx4j.version>17.3.5</docx4j.version>
+		<docx4j.version>17.3.10-SNAPSHOT</docx4j.version>
 		<maven.compiler.release>11</maven.compiler.release>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<maven.deploy.skip>true</maven.deploy.skip>

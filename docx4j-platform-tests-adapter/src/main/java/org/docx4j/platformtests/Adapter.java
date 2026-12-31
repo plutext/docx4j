@@ -31,6 +31,7 @@ import java.util.Properties;
 
 import org.docx4j.XmlUtils;
 import org.docx4j.finders.ClassFinder;
+import org.docx4j.model.revisions.CommentRemover;
 import org.docx4j.model.revisions.TrackedChanges;
 import org.docx4j.model.table.TblFactory;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
@@ -252,7 +253,8 @@ public final class Adapter {
 			return pkg;
 		}
 		case "removeAllComments":
-			throw new Unsupported("docx4j has no API to remove comments with their anchors and parts");
+			CommentRemover.removeAll(pkg);
+			return pkg;
 		case "applyParagraphStyleToAnchor": {
 			P p = paragraphContaining(mdp, str(op, "anchorText"));
 			if (p.getPPr() == null) p.setPPr(W.createPPr());
