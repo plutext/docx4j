@@ -181,12 +181,15 @@ public class FormattingSwitchHelperGeneralTests {
 		}
 	}
 
-	/** A word in capitals with a closing apostrophe, or 'S, at the end of the text (Word round caps-w1). */
+	/** A word in capitals with an apostrophe, at the end of the text (Word rounds caps-w1 and core-ts-names). */
 	@Test
 	public void testStringCapsApostropheAsWord() throws TransformerException, Docx4JException {
 		String[][] cases = { { "in the 'USA'", "In The 'USA'" }, { "in the \u2018USA\u2019", "In The \u2018USA\u2019" }, { "in the 'USA", "In The 'Usa" },
 				{ "'USA'", "'Usa'" }, { "the DOGS'", "The DOGS'" }, { "the NASA'S", "The NASA'S" }, { "the O'NEIL", "The O'neil" },
-				{ "the USA\u02BC", "The USA\u02BC" }, { "'twas 'TWAS", "'Twas 'Twas" }, { "ONE TWO'", "One Two'" } };
+				{ "the USA\u02BC", "The USA\u02BC" }, { "'twas 'TWAS", "'Twas 'Twas" }, { "ONE TWO'", "One Two'" },
+				{ "the DON'T", "The DON'T" }, { "the DON\u2019T", "The DON\u2019T" }, { "the WE'LL", "The WE'LL" }, { "the ROCK'N'ROLL", "The ROCK'N'ROLL" },
+				{ "the NASA's", "The NASA's" }, { "the DON'T go", "The DON'T Go" }, { "the O'NEIL'S", "The O'NEIL'S" },
+				{ "the 1990S", "The 1990S" }, { "the 1990'S", "The 1990'S" }, { "def 12ABC", "Def 12abc" }, { "NASA'S", "Nasa's" } };
 		for (String[] c : cases) {
 			SwitchTestData triple = new SwitchTestData("\\* Caps", c[0], c[1]);
 			doit("MERGEFIELD", triple); doit("DOCPROPERTY", triple);

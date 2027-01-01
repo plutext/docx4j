@@ -898,10 +898,9 @@ public class FormattingSwitchHelper {
 	}
 
 	/**
-	 * As Word's Caps: a capital on each word, and the rest of it small.  A word with no small letter (USA, 2ND) is left
-	 * alone where anything follows it, a full stop or a space even, unless the whole text has no small letter; a
-	 * closing apostrophe and a final 'S count as following it ('USA', NASA'S).  A hyphen or a slash ends a word; an
-	 * apostrophe doesn't (docx4j-core-ts's Word round core-ts-numfmt-2, 55 texts, and docx4j's caps-w1, 48).
+	 * As Word's Caps: a capital on each word, and the rest of it small; but a word in capitals can be left alone (see
+	 * {@link #staysAsItIs}), unless the whole text has no small letter.  A hyphen or a slash ends a word; an apostrophe
+	 * doesn't (docx4j-core-ts's Word rounds core-ts-numfmt-2 and core-ts-names, and docx4j's caps-w1).
 	 */
 	private static String caps(String value) {
 
@@ -916,17 +915,46 @@ public class FormattingSwitchHelper {
 				sb.append(value, i, end);
 			} else {
 				String word = value.substring(i, end);
-				boolean followed = end < value.length() || word.matches("(?s).*['\u2019\u02BC]S?");
-				if (!allCapitals && followed && word.equals(word.toUpperCase())) sb.append(word);
+				int letter = 0;
+				while (letter < word.length() && isApostrophe(word.charAt(letter))) letter++;
+				if (!allCapitals && staysAsItIs(word.substring(letter), end < value.length())) sb.append(word);
 				else {
-					int letter = 0;
-					while (letter < word.length() && isApostrophe(word.charAt(letter))) letter++;
 					sb.append(word, 0, letter).append(firstCap(word.substring(letter).toLowerCase()));
 				}
 			}
 			i = end;
 		}
 		return sb.toString();
+	}
+
+	/**
+	 * Whether Caps leaves this word as it is: a capital after its first letter has something after it which is no letter
+	 * (a space, a full stop, a digit, an apostrophe), and there is no small letter before its first apostrophe.  So USA
+	 * does before a full stop but not at the end of the text, where DON'T and NASA's do, and O'NEIL doesn't.  So does a
+	 * capital which is the word's only letter (1990S).
+	 *
+	 * @param followed whether the text goes on after the word (with something which is no letter)
+	 */
+	private static boolean staysAsItIs(String word, boolean followed) {
+
+		int letters = 0;
+		boolean afterApostrophe = false, capitalBeforeOther = false, lastIsCapital = false;
+		for (int i = 0; i < word.length(); ) {
+			int c = word.codePointAt(i);
+			i += Character.charCount(c);
+			if (isApostrophe(c)) afterApostrophe = true;
+			else if (!afterApostrophe && Character.isLowerCase(c)) return false;
+			if (!isLetterOrMark(c)) continue;
+			lastIsCapital = Character.isUpperCase(c);
+			if (++letters > 1 && lastIsCapital
+					&& (i < word.length() ? !isLetterOrMark(word.codePointAt(i)) : followed)) capitalBeforeOther = true;
+		}
+		return capitalBeforeOther || (letters == 1 && lastIsCapital);
+	}
+
+	/** An apostrophe isn't, though U+02BC is a letter in Unicode. */
+	private static boolean isLetterOrMark(int c) {
+		return !isApostrophe(c) && (Character.isLetter(c) || Character.getType(c) == Character.NON_SPACING_MARK);
 	}
 
 	private static boolean isApostrophe(int c) {
