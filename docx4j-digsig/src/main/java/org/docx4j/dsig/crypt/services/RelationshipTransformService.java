@@ -322,6 +322,13 @@ public class RelationshipTransformService extends TransformService {
         return null;
     }
 
+    /** An attribute's value as canonical XML writes it. */
+    private static String escape(String s) {
+        if (s == null) return null;
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace("\"", "&quot;")
+                .replace("\t", "&#x9;").replace("\n", "&#xA;").replace("\r", "&#xD;");
+    }
+
     public Data transform(Data data, XMLCryptoContext context) throws TransformException {
         LOG.debug( "transform(data,context)");
         LOG.debug( "data java type: " + data.getClass().getName());
@@ -403,10 +410,10 @@ public class RelationshipTransformService extends TransformService {
 		 sb.append("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">");
 		 for(Relationship r : rels.getRelationship()) {
 			sb.append("<Relationship"
-					+ " Id=\"" +r.getId() +"\""
-					+ " Target=\"" +r.getTarget() +"\""
-					+ " TargetMode=\"" +r.getTargetMode() +"\""
-					+ " Type=\"" +r.getType() +"\" />"); 
+					+ " Id=\"" +escape(r.getId()) +"\""
+					+ " Target=\"" +escape(r.getTarget()) +"\""
+					+ " TargetMode=\"" +escape(r.getTargetMode()) +"\""
+					+ " Type=\"" +escape(r.getType()) +"\" />"); 
 		 }		 
 		 sb.append("</Relationships>");
 		 

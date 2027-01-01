@@ -27,8 +27,10 @@ import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import jakarta.xml.bind.JAXBContext;
@@ -91,6 +93,9 @@ import org.docx4j.dsig.crypt.KeyInfoKeySelector;
 import org.docx4j.dsig.crypt.SignatureConfig;
 import org.docx4j.dsig.crypt.facets.OOXMLSignatureFacet;
 import org.docx4j.dsig.crypt.facets.SignatureFacet;
+import org.apache.xml.security.binding.xmldsig.TransformType;
+import org.docx4j.dsig.crypt.services.RelationshipTransformService;
+import org.docx4j.org.openxmlformats.schemas.xpackage.x2006.digitalSignature.CTRelationshipReference;
 import org.docx4j.dsig.DigitalSignatureException;
 
 /**
@@ -514,6 +519,9 @@ public class XmlSignaturePart extends XmlPart {
 		 * 
 		 * It just identifies any parts which cause this to be a partial signature; 
 		 * its a subset of getSignatureStatus.
+		 * 
+		 * Since 17.3.10 a relationship the signature doesn't cover is listed too, as the name of
+		 * its relationships part, # and its id: /word/_rels/document.xml.rels#rId9
          * 
          * @return
          */
@@ -562,8 +570,64 @@ public class XmlSignaturePart extends XmlPart {
         		}
         	}
         	
+        	unsigned.addAll(unsignedRelationships(manifest));
         	return unsigned;
         	
+        }
+
+        /**
+         * The relationships a signature doesn't list, in each relationships part it signs, other than those Office
+         * leaves out.
+         */
+        private List<String> unsignedRelationships(ManifestType manifest) {
+
+        	// by relationships part: the ids signed, or null where it is digested whole
+        	Map<String, Set<String>> signed = new HashMap<String, Set<String>>();
+        	for (ReferenceType reference : manifest.getReference()) {
+        		String uri = reference.getURI();
+        		if (uri == null || !uri.contains("?ContentType=" + RELS_CONTENT_TYPE)) continue;
+        		Set<String> ids = null;
+        		if (reference.getTransforms() != null) {
+        			for (TransformType t : reference.getTransforms().getTransform()) {
+        				if (!RelationshipTransformService.TRANSFORM_URI.equals(t.getAlgorithm())) continue;
+        				if (ids == null) ids = new HashSet<String>();
+        				for (Object o : t.getContent()) {
+        					o = XmlUtils.unwrap(o);
+        					if (o instanceof CTRelationshipReference) ids.add(((CTRelationshipReference) o).getSourceId());
+        				}
+        			}
+        		}
+        		String name = uri.substring(0, uri.indexOf('?'));
+        		if (ids != null && signed.containsKey(name)) { // two references to it: what either signs
+        			if (signed.get(name) == null) ids = null; else ids.addAll(signed.get(name));
+        		}
+        		signed.put(name, ids);
+        	}
+        	List<String> unsigned = new ArrayList<String>();
+        	List<RelationshipsPart> rels = new ArrayList<RelationshipsPart>();
+        	rels.add(this.getPackage().getRelationshipsPart());
+        	for (Part p : this.getPackage().getParts().getParts().values())
+        		if (isRequired(p) && p.getRelationshipsPart(false) != null) rels.add(p.getRelationshipsPart(false));
+        	for (RelationshipsPart rp : rels) {
+        		String name = rp.getPartName().getName();
+        		boolean isSigned = signed.containsKey(name);
+        		Set<String> ids = signed.get(name);
+        		if (isSigned && ids == null) continue; // whole, so all of it is signed
+        		for (Relationship r : rp.getJaxbElement().getRelationship()) {
+        			if (isSigned && ids.contains(r.getId())) continue;
+        			// a relationships part which isn't signed is itself reported, if it has a relationship of a type to sign
+        			if (!isSigned && OOXMLSignatureFacet.isSignedRelationship(r.getType())) continue;
+        			if (!isLeftOut(rp, r)) unsigned.add(name + "#" + r.getId());
+        		}
+        	}
+        	return unsigned;
+        }
+
+        /** Whether Office leaves the relationship out of a signature: its type says so, and its target is of that kind. */
+        private boolean isLeftOut(RelationshipsPart rp, Relationship r) {
+        	if (OOXMLSignatureFacet.isSignedRelationship(r.getType())) return false;
+        	Part target = rp.getPart(r);
+        	return target == null || !isRequired(target);
         }
 
         private void brokenJvmWorkaround(XMLValidateContext context) {
@@ -739,13 +803,12 @@ public class XmlSignaturePart extends XmlPart {
         	String contentType = p.getContentType();
         	if (contentType==null || CONTENT_TYPES_NOT_SIGNED.contains(contentType)) return false;
         	
-        	String partName = p.getPartName().getName();
-        	if (partName.startsWith("/_xmlsignatures/")) return false;
-
+        	// the thumbnail: a picture which nothing else uses
+        	boolean thumbnail = contentType.startsWith("image/") && !p.getSourceRelationships().isEmpty();
         	for (Relationship source : p.getSourceRelationships()) {
-        		if (source.getType().endsWith("/metadata/thumbnail")) return false;
+        		if (!source.getType().endsWith("/metadata/thumbnail")) thumbnail = false;
         	}
-        	return true;
+        	return !thumbnail;
         }
 
     	

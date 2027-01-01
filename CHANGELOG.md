@@ -134,6 +134,11 @@ Changes in Version 17.3.10
 - A field's `\*` switches all apply, in order, as in Word; only the first one did, so `\* MERGEFORMAT \* Upper` lost the `Upper`. Date fields (DATE, TIME, CREATEDATE ...) follow them too.
 - A field's `\* Caps` leaves a word in capitals as it is where anything follows it, as Word does (in the USA today: In The USA Today, not Usa), and puts a capital after a hyphen or a slash (Mary-Jane).
 
+### Digital signatures (docx4j-digsig)
+
+- A file with an ampersand in a link's address can be signed; it was an error.
+- `getUnsignedRequiredParts` lists relationships as well as parts.
+
 ### CSS lengths (`org.docx4j.model.properties`, as docx4j-ImportXHTML uses them)
 - Every length property reads in, cm, mm, pt, pc and px, exactly. em is 12pt and ex 6pt outside `font-size`, rem the document's default size; `font-size` in % is of that size too (CR-102).
 - A CSS px is always 1/96in. It followed `docx4j.DPI`, which is now only for a picture that states no size; at its default, 96, nothing changes. At another value, px font sizes, margins and spacing do, and a WARN says so once. If you set 72 to re-import HTML that docx4j 17.3.6 or earlier wrote, its images' sizes no longer come back right.
