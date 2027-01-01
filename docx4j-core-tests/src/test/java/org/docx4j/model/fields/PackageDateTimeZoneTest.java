@@ -77,6 +77,10 @@ public class PackageDateTimeZoneTest {
 		FieldContext ctx = FieldContext.of(pkg).clock(() -> noon).language("en-US");
 		assertEquals("13:05", FieldEvaluators.evaluate(" CREATEDATE \\@ \"HH:mm\" ", ctx));
 		assertEquals("2/3/2024 1:05:00 PM", FieldEvaluators.evaluate(" CREATEDATE ", ctx));
+		// a date field's \* switches apply too (Word round caps-w1)
+		assertEquals("3 FEBRUARY 2024", FieldEvaluators.evaluate(" CREATEDATE \\@ \"d MMMM yyyy\" \\* Upper ", ctx));
+		assertEquals("3 FEBRUARY 2024", FieldEvaluators.evaluate(" CREATEDATE \\@ \"d MMMM yyyy\" \\* MERGEFORMAT \\* Upper ", ctx));
+		assertEquals("3 February 2024", FieldEvaluators.evaluate(" CREATEDATE \\@ \"d MMMM yyyy\" \\* Upper \\* Caps ", ctx));
 		assertEquals("21:00", FieldEvaluators.evaluate(" DATE \\@ \"HH:mm\" ", ctx));
 		assertEquals("21:00", FieldEvaluators.evaluate(" TIME \\@ \"HH:mm\" ", ctx));
 		assertEquals("the override", "07:00", FieldEvaluators.evaluate(" DATE \\@ \"HH:mm\" ", ctx.zone(ZoneId.of("America/New_York"))));

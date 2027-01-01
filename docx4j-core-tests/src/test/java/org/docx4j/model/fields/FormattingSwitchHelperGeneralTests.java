@@ -181,6 +181,39 @@ public class FormattingSwitchHelperGeneralTests {
 		}
 	}
 
+	/** A word in capitals with a closing apostrophe, or 'S, at the end of the text (Word round caps-w1). */
+	@Test
+	public void testStringCapsApostropheAsWord() throws TransformerException, Docx4JException {
+		String[][] cases = { { "in the 'USA'", "In The 'USA'" }, { "in the \u2018USA\u2019", "In The \u2018USA\u2019" }, { "in the 'USA", "In The 'Usa" },
+				{ "'USA'", "'Usa'" }, { "the DOGS'", "The DOGS'" }, { "the NASA'S", "The NASA'S" }, { "the O'NEIL", "The O'neil" },
+				{ "the USA\u02BC", "The USA\u02BC" }, { "'twas 'TWAS", "'Twas 'Twas" }, { "ONE TWO'", "One Two'" } };
+		for (String[] c : cases) {
+			SwitchTestData triple = new SwitchTestData("\\* Caps", c[0], c[1]);
+			doit("MERGEFIELD", triple); doit("DOCPROPERTY", triple);
+		}
+		for (String[] c : new String[][] { { "'usa' today", "'usa' today" }, { "\u2018usa\u2019 today", "\u2018Usa\u2019 today" }, { "(\u2019usa)", "(\u2019usa)" } }) {
+			SwitchTestData triple = new SwitchTestData("\\* FirstCap", c[0], c[1]);
+			doit("MERGEFIELD", triple); doit("DOCPROPERTY", triple);
+		}
+	}
+
+	/** Every \* switch applies, left to right (Word round caps-w1). */
+	@Test
+	public void testEveryGeneralSwitchInOrder() throws TransformerException, Docx4JException {
+		String[][] cases = { { "\\* MERGEFORMAT \\* Upper", "ONE TWO THREE" }, { "\\* CHARFORMAT \\* Caps", "One TWO Three" },
+				{ "\\* Upper \\* MERGEFORMAT", "ONE TWO THREE" }, { "\\* Upper \\* Caps", "One Two Three" }, { "\\* Caps \\* Upper", "ONE TWO THREE" },
+				{ "\\* Lower \\* FirstCap", "One two three" }, { "\\* FirstCap \\* Lower", "one two three" },
+				{ "\\* Upper \\* Lower \\* Caps", "One Two Three" }, { "\\* Upper \\* MERGEFORMAT \\* Caps", "One Two Three" } };
+		for (String[] c : cases) {
+			SwitchTestData triple = new SwitchTestData(c[0], "one TWO three", c[1]);
+			doit("MERGEFIELD", triple); doit("DOCPROPERTY", triple);
+		}
+		for (String[] c : new String[][] { { "\\* MERGEFORMAT \\* roman", "cxxi" }, { "\\* roman \\* Upper", "CXXI" }, { "\\* Upper \\* roman", "cxxi" },
+				{ "\\* roman \\* FirstCap", "Cxxi" } }) {
+			doit("MERGEFIELD", new SwitchTestData(c[0], "121", c[1]));
+		}
+	}
+
 	/** Word changes the first letter alone. */
 	@Test
 	public void testStringFirstCapLeavesTheRest() throws TransformerException, Docx4JException {

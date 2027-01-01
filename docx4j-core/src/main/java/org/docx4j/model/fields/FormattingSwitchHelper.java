@@ -371,8 +371,7 @@ public class FormattingSwitchHelper {
 		//     \@ &quot;d 'de' MMMM 'de' yyyy  &quot; \* Upper"
 		// (ie \@ and \* at same time)
 		// but \@ must be before \*
-		String gFormat = findFirstSwitchValue("\\*", model.getParameters(), false);		
-		value = gFormat==null ? value : formatGeneral(model, gFormat, value );
+		value = applyGeneralSwitch(model, value);
 		
 		
 		log.debug("Result -> " + value + "\n");
@@ -456,10 +455,21 @@ public class FormattingSwitchHelper {
 		}
 	}
 	
-	/** The field's {@code \*} switch alone applied to a value (a formula's, already numerically formatted). @since 17.3.5 */
+	/**
+	 * The field's {@code \*} switches alone applied to a value (a formula's, already numerically formatted): every one,
+	 * left to right, each on the last one's result, as Word does; MERGEFORMAT and CHARFORMAT change nothing wherever
+	 * they stand (Word round caps-w1, 2027-01-01). Before 17.3.10 the first one alone. @since 17.3.5
+	 */
 	static String applyGeneralSwitch(FieldInstruction model, String value) {
-		String gFormat = findFirstSwitchValue("\\*", model.getParameters(), false);
-		return gFormat == null ? value : formatGeneral(model, gFormat, value);
+		List<String> formats = findAllSwitchValues("\\*", model.getParameters());
+		if (formats == null) return value;
+		String result = value;
+		for (String format : formats) {
+			if (format == null) format = "";
+			// a number format is of the number itself, whatever came before it
+			result = formatGeneral(model, format, isNumberFormat(format) ? value : result);
+		}
+		return result;
 	}
 
 	/**
@@ -813,6 +823,10 @@ public class FormattingSwitchHelper {
 	}
 	
 
+	private static boolean isNumberFormat(String format) {
+		return "ARABIC".equals(format) || "Roman".equals(format) || "roman".equals(format);
+	}
+
 	private static String formatGeneral( FieldInstruction model, String format, String value) {
 		// Note that the general-formatting-switch arguments CHARFORMAT and MERGEFORMAT
 		// are not handled here. It is the responsibility of the calling code
@@ -869,12 +883,15 @@ public class FormattingSwitchHelper {
 		return value;
 	}
 	
-	/** As Word's FirstCap: the first letter, whatever punctuation or space is before it; the rest is left as it is written. */
+	/**
+	 * As Word's FirstCap: the first letter, whatever punctuation or space is before it; the rest is left as it is
+	 * written.  An apostrophe before the letter (but not an opening quotation mark) stops it (Word round caps-w1).
+	 */
 	private static String firstCap(String value) {
 
 		if (value == null) return "";
 		int at = 0;
-		while (at < value.length() && !Character.isLetterOrDigit(value.codePointAt(at))) at += Character.charCount(value.codePointAt(at));
+		while (at < value.length() && !isInWord(value.codePointAt(at))) at += Character.charCount(value.codePointAt(at));
 		if (at == value.length()) return value;
 		int end = at + Character.charCount(value.codePointAt(at));
 		return value.substring(0, at) + value.substring(at, end).toUpperCase() + value.substring(end);
@@ -882,8 +899,9 @@ public class FormattingSwitchHelper {
 
 	/**
 	 * As Word's Caps: a capital on each word, and the rest of it small.  A word with no small letter (USA, 2ND) is left
-	 * alone where anything follows it, a full stop or a space even, unless the whole text has no small letter.  A
-	 * hyphen or a slash ends a word; an apostrophe doesn't (docx4j-core-ts's Word round core-ts-numfmt-2, 55 texts).
+	 * alone where anything follows it, a full stop or a space even, unless the whole text has no small letter; a
+	 * closing apostrophe and a final 'S count as following it ('USA', NASA'S).  A hyphen or a slash ends a word; an
+	 * apostrophe doesn't (docx4j-core-ts's Word round core-ts-numfmt-2, 55 texts, and docx4j's caps-w1, 48).
 	 */
 	private static String caps(String value) {
 
@@ -898,16 +916,25 @@ public class FormattingSwitchHelper {
 				sb.append(value, i, end);
 			} else {
 				String word = value.substring(i, end);
-				if (!allCapitals && end < value.length() && word.equals(word.toUpperCase())) sb.append(word);
-				else sb.append(firstCap(word.toLowerCase()));
+				boolean followed = end < value.length() || word.matches("(?s).*['\u2019\u02BC]S?");
+				if (!allCapitals && followed && word.equals(word.toUpperCase())) sb.append(word);
+				else {
+					int letter = 0;
+					while (letter < word.length() && isApostrophe(word.charAt(letter))) letter++;
+					sb.append(word, 0, letter).append(firstCap(word.substring(letter).toLowerCase()));
+				}
 			}
 			i = end;
 		}
 		return sb.toString();
 	}
 
+	private static boolean isApostrophe(int c) {
+		return c == '\'' || c == '\u2019' || c == '\u02BC';
+	}
+
 	private static boolean isInWord(int c) {
-		return Character.isLetterOrDigit(c) || c == '\'' || c == '\u2019' || Character.getType(c) == Character.NON_SPACING_MARK;
+		return Character.isLetterOrDigit(c) || isApostrophe(c) || Character.getType(c) == Character.NON_SPACING_MARK;
 	}
 	
 	
