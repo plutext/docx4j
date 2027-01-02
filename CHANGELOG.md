@@ -87,6 +87,7 @@ Changes in Version 17.3.10
 - In Markdown, neighbouring struck runs share one pair of `~~`, with spaces outside it; marked run by run, the tildes showed. Text struck by its paragraph's style, or by `w:dstrike`, is marked too.
 - In the accepted view, a paragraph in a content control whose mark was deleted has no list label, as after Accept All.
 - Text deleted inside a field that was itself inserted under tracking is not in the accepted view: it was shown, in the field's own insertions, an equation or a text box. Nor is such an equation's inserted text in the original view. `TrackedChanges.acceptAll` and `rejectAll` were right, and what `TrackedChanges` lists is unchanged.
+- Two new warnings: `field.error_result`, where a field's result is one of Word's error messages (`Error! Bookmark not defined.`); and, with `fields: update`, `field.differs_from_word`, where docx4j gives a value and Word an error or nothing, as for `\* Roman` of -5.
 - A complex field with no `end` no longer hides the rest of its story: it was read as the field's code or its result, and left out. Such a field is no field, as in Word: its code and what follows are text, it is not computed and is no link, and the list numbers (`LISTNUM`, `AUTONUM`) after it are counted. One whose `end` is inside a `w:fldSimple` ends there, and no longer hides what follows, where the simple field's content is not read (a table of contents left out, a computed result).
 
 ### Inspector
@@ -132,6 +133,7 @@ Changes in Version 17.3.10
 - `cardinalText` and `ordinalText` labels have a capital on the first word only, as in Word: Twenty-one, One hundred first; they were Twenty-One, One Hundred First.
 - A field's `\* FirstCap` changes the first letter alone, as in Word; it made the rest small.
 - A field's `\*` switches all apply, in order, as in Word; only the first one did, so `\* MERGEFORMAT \* Upper` lost the `Upper`. Date fields (DATE, TIME, CREATEDATE ...) follow them too.
+- A field's `\* ARABIC`, `\* Roman` or `\* roman` rounds 2.5 to 3, reads 1,234 as its number, works out a text of several (12-5 is 7) and leaves a text with none alone, as Word does; anything but a whole number was 1.
 - A field's `\* Caps` leaves a word in capitals as it is where anything follows it, as Word does (in the USA today: In The USA Today, not Usa; and the DON'T: The DON'T), and puts a capital after a hyphen or a slash (Mary-Jane).
 
 ### Digital signatures (docx4j-digsig)

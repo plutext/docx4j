@@ -81,6 +81,11 @@ public class PackageDateTimeZoneTest {
 		assertEquals("3 FEBRUARY 2024", FieldEvaluators.evaluate(" CREATEDATE \\@ \"d MMMM yyyy\" \\* Upper ", ctx));
 		assertEquals("3 FEBRUARY 2024", FieldEvaluators.evaluate(" CREATEDATE \\@ \"d MMMM yyyy\" \\* MERGEFORMAT \\* Upper ", ctx));
 		assertEquals("3 February 2024", FieldEvaluators.evaluate(" CREATEDATE \\@ \"d MMMM yyyy\" \\* Upper \\* Caps ", ctx));
+		// a number format is of the picture's text, and nothing with no picture (Word rounds core-ts-names, core-ts-names-2)
+		assertEquals("iii", FieldEvaluators.evaluate(" CREATEDATE \\@ \"d\" \\* roman ", ctx));
+		assertEquals("2/3/2024 1:05:00 PM", FieldEvaluators.evaluate(" CREATEDATE \\* ARABIC ", ctx));
+		assertEquals("2/3/2024 1:05:00 pm", FieldEvaluators.evaluate(" CREATEDATE \\* roman \\* Lower ", ctx));
+		assertEquals(FieldEvaluators.evaluate(" DATE ", ctx), FieldEvaluators.evaluate(" DATE \\* ARABIC ", ctx));
 		assertEquals("21:00", FieldEvaluators.evaluate(" DATE \\@ \"HH:mm\" ", ctx));
 		assertEquals("21:00", FieldEvaluators.evaluate(" TIME \\@ \"HH:mm\" ", ctx));
 		assertEquals("the override", "07:00", FieldEvaluators.evaluate(" DATE \\@ \"HH:mm\" ", ctx.zone(ZoneId.of("America/New_York"))));

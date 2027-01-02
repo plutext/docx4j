@@ -77,6 +77,7 @@ public final class FieldContext {
 	private Object node;
 	private ListNumbers listNumbers;
 	private int listNumberOrdinal;
+	private String wordShows;
 
 	/**
 	 * The table a formula's cell references read (CR-067 phase 2): the numbers of the cells of the table the field is
@@ -418,6 +419,23 @@ public final class FieldContext {
 	public FieldContext numberSymbols(String setting) {
 		this.numberSymbolsSetting = setting;
 		this.numberSymbols = null;
+		return this;
+	}
+
+	/**
+	 * What Word shows in place of the last value computed, where docx4j gives another and knows it: an error of Word's
+	 * ({@code \* Roman} of -5), or a space (of zero). Null for none known. A caller that reads it sets it to null
+	 * ({@link #wordShows(String)}) before each field.
+	 *
+	 * @since 17.3.10
+	 */
+	public String getWordShows() {
+		return wordShows;
+	}
+
+	/** @see #getWordShows() @since 17.3.10 */
+	public FieldContext wordShows(String text) {
+		this.wordShows = text;
 		return this;
 	}
 

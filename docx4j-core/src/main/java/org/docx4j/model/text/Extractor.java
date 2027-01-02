@@ -672,6 +672,8 @@ final class Extractor {
 	static final class FieldState {
 		final StringBuilder instr = new StringBuilder();
 		final StringBuilder result = new StringBuilder();
+		/** How the result begins before the tracked changes in it, and after them: apart in the markup view, where {@link #result} has both. */
+		final StringBuilder before = new StringBuilder(), after = new StringBuilder();
 		boolean separated;
 		/** {@code w:fldLock} on its beginning: never recomputed (REQ-506). */
 		boolean locked;
@@ -695,6 +697,13 @@ final class Extractor {
 		/** The paragraph whose merge floor its code raised, and the floor before: put back once the code is taken out. */
 		Paragraph floorParagraph;
 		int previousFloor;
+
+		void addResult(String s, TextRevision revision) {
+			result.append(s);
+			String start = s.length() > 100 ? s.substring(0, 100) : s;
+			if (before.length() < 100 && (revision == null || revision.getType() == TextRevision.Type.DELETION)) before.append(start);
+			if (after.length() < 100 && (revision == null || revision.getType() == TextRevision.Type.INSERTION)) after.append(start);
+		}
 	}
 
 	/** The state of a run-level walk: the revision and the control the runs are in. */
@@ -1940,6 +1949,7 @@ final class Extractor {
 					if (value != null) {
 						text(para, value, hidden, state);
 						f.computed = value; // the cached result that follows is not read
+						warnOfComputed(f.instr.toString(), value, para);
 					}
 				}
 			} else if (type == STFldCharType.END) {
@@ -1957,11 +1967,15 @@ final class Extractor {
 						if (value != null) {
 							text(para, value, hidden, state);
 							f.computed = value;
+							warnOfComputed(f.instr.toString(), value, para);
 						}
 					}
 					if (f.computed != null) para.block.fields.add(new TextField(f.instr.toString(), f.computed, true));
 					else if (liveOmitted(f)) para.block.fields.add(new TextField(f.instr.toString(), null)); // no result, and no warning: the omission is the rule
-					else endField(f.instr.toString(), f.separated ? f.result.toString() : null, para);
+					else {
+						endField(f.instr.toString(), f.separated ? f.result.toString() : null, para);
+						if (f.separated && !f.hiddenResult) warnOfStored(f.instr.toString(), f, para);
+					}
 					// a nested field: its result (computed, else stored) is an operand of the outer's instruction (CR-067 D4)
 					if (!fields.isEmpty() && !fields.peek().separated) {
 						fields.peek().instr.append(FieldContext.asOperand(f.computed != null ? f.computed : f.result.toString()));
@@ -1985,7 +1999,7 @@ final class Extractor {
 			// before it, the code, which Word evaluates without its hidden text (measured 2026-10-29, CR-067 section 14.7)
 			if (!fields.isEmpty()) {
 				FieldState f = fields.peek();
-				if (f.separated) f.result.append(s);
+				if (f.separated) f.addResult(s, state.revision);
 				else if (!hidden) f.instr.append(s);
 			}
 			if (options.isFieldCodes() && !suppressed(para.story)) addText(para, s, TextRun.Kind.FIELD_CODE, hidden, state);
@@ -2121,14 +2135,14 @@ final class Extractor {
 		if (inCode(para.story)) {
 			// a nested field's stored result, inside the outer's code: the nested field's, for the outer's instruction
 			FieldState innermost = para.story.fields.peek();
-			if (innermost != null && innermost.separated && innermost.computed == null) innermost.result.append(s);
+			if (innermost != null && innermost.separated && innermost.computed == null) innermost.addResult(s, state.revision);
 			if (options.isFieldCodes()) addText(para, s, TextRun.Kind.FIELD_CODE, hidden, state);
 			return;
 		}
 		if (suppressed(para.story)) return;
 		for (FieldState f : para.story.fields) if (f.hiddenResult) return; // a SET's stored value: never shown
 		if (!(hidden && !options.isHidden())) {
-			for (FieldState f : para.story.fields) f.result.append(s);
+			for (FieldState f : para.story.fields) f.addResult(s, state.revision);
 			for (Bookmark b : openBookmarks.values()) {
 				if (b.paragraphEnded && b.text.length() > 0) b.text.append('\n');
 				b.paragraphEnded = false;
@@ -2181,6 +2195,7 @@ final class Extractor {
 		String instr = f.instr.toString().trim();
 		if (options.getFields() != TextOptions.Fields.UPDATE) return cachedModeValue(instr);
 		if (f.locked || pkg == null) return null;
+		fieldValues().clearWordShows();
 		if (f.ffData != null && instr.regionMatches(true, 0, "FORMTEXT", 0, 8)) return formText(f.ffData);
 		return fieldValues().compute(instr, sectionOf(story), f.begin, story.part);
 	}
@@ -2370,6 +2385,7 @@ final class Extractor {
 			if (value != null) {
 				text(para, value, false, state);
 				para.block.fields.add(new TextField(instr, value, true));
+				warnOfComputed(instr, value, para);
 				passBy(field.getContent(), para, state, value);
 				return;
 			}
@@ -2393,17 +2409,37 @@ final class Extractor {
 		if ("SET".equalsIgnoreCase(FieldInstruction.parse(instr).getName())) {
 			// a SET's stored value is never shown (CR-067 section 13.2), in this form as in the complex one
 			// (FieldState.hiddenResult): its content is read for its bookmarks, its text is not @since 17.3.6
-			resultOf(field.getContent(), para, state, null, true);
+			FieldState unseen = new FieldState();
+			unseen.hiddenResult = true;
+			readInto(unseen, field.getContent(), para, state);
 			boolean stored = !field.getContent().isEmpty();
 			para.block.fields.add(new TextField(instr, stored ? "" : null));
 			if (!stored) warn(TextWarning.FIELD_NO_RESULT, para.block.address, null);
 			return;
 		}
 		int before = para.block.runs.size();
-		String text = resultOf(field.getContent(), para, state, fieldHyperlinkTarget(instr));
-		boolean hasResult = text != null && !text.isEmpty() || para.block.runs.size() > before;
+		FieldState capture = new FieldState();
+		capture.link = fieldHyperlinkTarget(instr);
+		readInto(capture, field.getContent(), para, state);
+		String text = capture.result.toString();
+		boolean hasResult = !text.isEmpty() || para.block.runs.size() > before;
 		para.block.fields.add(new TextField(instr, hasResult ? text : null));
 		if (!hasResult) warn(TextWarning.FIELD_NO_RESULT, para.block.address, null);
+		warnOfStored(instr, capture, para);
+	}
+
+	/** The warnings of a result computed under {@code fields: update}: Word shows an error or nothing there, or it is one of Word's errors. */
+	private void warnOfComputed(String instr, String value, Paragraph para) {
+		if (inCode(para.story)) return; // an operand of the outer field's, not text
+		String wordShows = fieldValues().wordShows();
+		if (wordShows != null) warn(new TextWarning(TextWarning.FIELD_DIFFERS_FROM_WORD, para.block.address, null, null, null, wordShows));
+		if (FieldErrors.isError(instr, value)) warn(TextWarning.FIELD_ERROR_RESULT, para.block.address, null);
+	}
+
+	/** The warning of a stored result which is one of Word's errors, before the tracked changes in it or after them. */
+	private void warnOfStored(String instr, FieldState f, Paragraph para) {
+		if (inCode(para.story)) return;
+		if (FieldErrors.isError(instr, f.before.toString()) || FieldErrors.isError(instr, f.after.toString())) warn(TextWarning.FIELD_ERROR_RESULT, para.block.address, null);
 	}
 
 	/**
@@ -2423,20 +2459,6 @@ final class Extractor {
 		FieldState capture = new FieldState();
 		capture.computed = computed;
 		readInto(capture, content, para, state);
-	}
-
-	/** The runs of a simple field's result, added to the paragraph; their text. */
-	private String resultOf(List<Object> content, Paragraph para, RunState state, String link) {
-		return resultOf(content, para, state, link, false);
-	}
-
-	/** As above; {@code hidden}: a result never shown (a SET's), its text not read. */
-	private String resultOf(List<Object> content, Paragraph para, RunState state, String link, boolean hidden) {
-		FieldState capture = new FieldState();
-		capture.link = link;
-		capture.hiddenResult = hidden;
-		readInto(capture, content, para, state);
-		return capture.result.toString();
 	}
 
 	/** A simple field's content, read with it open. */

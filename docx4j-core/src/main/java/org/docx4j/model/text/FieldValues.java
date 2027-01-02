@@ -87,6 +87,16 @@ final class FieldValues {
 		this.bookmarks = context == null ? new HashMap<String, String>() : context.bookmarks();
 	}
 
+	/** What Word shows in place of the last value computed, where that is known: an error of Word's, or a space; or null. */
+	String wordShows() {
+		return context == null ? null : context.getWordShows();
+	}
+
+	/** Forget it: the next value isn't computed here (a FORMTEXT's). */
+	void clearWordShows() {
+		if (context != null) context.wordShows(null);
+	}
+
 	/** The field's computed result, or null to keep its cached one. */
 	String compute(String instr) {
 		return compute(instr, null);
@@ -119,6 +129,7 @@ final class FieldValues {
 		// the story's part, for what depends on it: a list number in a header, footer or note keeps its stored result
 		// (CR-067 section 14.4; WD REQ-506), FieldEvaluators.listNumber's guard, which never fired without it @since 17.3.6
 		context.part(part);
+		context.wordShows(null);
 		FieldInstruction instruction = FieldInstruction.parse(instr);
 		String name = instruction.getName();
 		if (name == null || !COMPUTED.contains(name)) return null;
@@ -137,7 +148,7 @@ final class FieldValues {
 		if ("SET".equals(name) || "ASK".equals(name)) return value == null ? null : ""; // its value is in the context's bookmarks; Word shows nothing
 		if (value == null || evaluator.formatsItself()) return value;
 		try {
-			return FormattingSwitchHelper.applyFormattingSwitch(context.getPackage(), instruction, value, null);
+			return FormattingSwitchHelper.applyFormattingSwitch(context, instruction, value);
 		} catch (Exception e) {
 			log.debug("Couldn't apply the switches of " + instr.trim() + ": " + e.getMessage());
 			return value;

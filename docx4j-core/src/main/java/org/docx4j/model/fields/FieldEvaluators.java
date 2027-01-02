@@ -123,8 +123,8 @@ public final class FieldEvaluators {
 		FieldEvaluator date = new FieldEvaluator() {
 			@Override
 			public String evaluate(FieldInstruction instruction, FieldContext context) {
-				return FormattingSwitchHelper.applyGeneralSwitch(instruction,
-						FormattingSwitchHelper.formatDate(instruction, context.now(), context.getLanguage(), context.getTimeZone()));
+				return FormattingSwitchHelper.applyGeneralSwitchToDate(instruction,
+						FormattingSwitchHelper.formatDate(instruction, context.now(), context.getLanguage(), context.getTimeZone()), context);
 			}
 			@Override
 			public boolean formatsItself() {
@@ -321,14 +321,14 @@ public final class FieldEvaluators {
 			// to the minute, as Word reads a file's time (04:05:06Z shows as :05:00; measured 2026-10-28, CR-067 section 11.3)
 			date = new java.util.Date(date.getTime() - Math.floorMod(date.getTime(), 60000L));
 			// a picture's day and month names in the language of the field's own runs (CR-089 round cr089-at3)
-			if (instruction.hasSwitch("\\@")) return FormattingSwitchHelper.applyGeneralSwitch(instruction,
-					FormattingSwitchHelper.formatDate(instruction, date, context.getLanguage(), context.getTimeZone()));
+			if (instruction.hasSwitch("\\@")) return FormattingSwitchHelper.applyGeneralSwitchToDate(instruction,
+					FormattingSwitchHelper.formatDate(instruction, date, context.getLanguage(), context.getTimeZone()), context);
 			// Word's default for the field: the short date and the long time of the document's default language, in
 			// Windows' patterns (CR-089 round cr089-at4: de-DE 03.02.2024 15:05:00, whatever the field's runs say; en-AU
 			// 3/02/2024 3:05:00 PM), en-US's where the document names none (Word's own language there). Before 17.3.8:
 			// en-US's for every English, Java's short date and medium time for any other language, the runs' language.
 			String lang = FieldContext.documentLanguage(context.getPackage());
-			return FormattingSwitchHelper.applyGeneralSwitch(instruction, WindowsDateFormats.shortDateLongTime(date, lang, context.getTimeZone())); // the package's client zone, else the machine's (D12)
+			return FormattingSwitchHelper.applyGeneralSwitchToDate(instruction, WindowsDateFormats.shortDateLongTime(date, lang, context.getTimeZone()), context); // the package's client zone, else the machine's (D12)
 		}
 		@Override
 		public boolean formatsItself() {

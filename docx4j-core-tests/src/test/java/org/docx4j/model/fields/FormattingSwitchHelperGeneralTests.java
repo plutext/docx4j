@@ -1,5 +1,6 @@
 package org.docx4j.model.fields;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import javax.xml.transform.TransformerException;
@@ -198,6 +199,44 @@ public class FormattingSwitchHelperGeneralTests {
 			SwitchTestData triple = new SwitchTestData("\\* FirstCap", c[0], c[1]);
 			doit("MERGEFIELD", triple); doit("DOCPROPERTY", triple);
 		}
+	}
+
+	/** A value which isn't a whole number in a whole-number format (Word round core-ts-names): it was always 1. */
+	@Test
+	public void testNumberFormatOfAnyValueAsWord() throws TransformerException, Docx4JException {
+		String[][] cases = { { "121", "121", "CXXI" }, { "2.5", "3", "III" }, { "121.49", "121", "CXXI" }, { "1,234", "1234", "MCCXXXIV" },
+				{ "$14.55", "15", "XV" }, { "dogs 12", "12", "XII" }, { "121st", "121", "CXXI" }, { "abc", "abc", "abc" }, { "", "", "" } };
+		for (String[] c : cases) {
+			assertEquals(c[0], c[1], numberFormat("ARABIC", c[0], null));
+			assertEquals(c[0], c[2], numberFormat("Roman", c[0], null));
+			assertEquals(c[0], "abc".equals(c[0]) ? "abc" : c[2].toLowerCase(java.util.Locale.ROOT), numberFormat("roman", c[0], null));
+		}
+		assertEquals("-2", numberFormat("ARABIC", "-1.5", null));
+		// docx4j's own: Word has an error for each
+		assertEquals("1", numberFormat("ARABIC", "0.5", null));
+		assertEquals("3000000000", numberFormat("ARABIC", "3000000000", null));
+	}
+
+	/** A text of several numbers is worked out as a formula (Word round core-ts-names-2). */
+	@Test
+	public void testNumberFormatOfSeveralNumbersAsWord() throws Docx4JException {
+		String[][] cases = { { "2 dogs 3 cats", "5" }, { "10 and 5", "15" }, { "1, 2, 3", "6" }, { "12-5", "7" }, { "555-1234", "-679" },
+				{ "2027-02-01", "2024" }, { "1/02/2027", "0" }, { "3 * 4", "12" }, { "2 + 3", "5" }, { "1.5 and 2.5", "4" }, { "3.2.1", "3" },
+				{ "(5)", "-5" }, { "5%", "0" }, { "$5 and -3", "2" }, { "1 234", "235" }, { "1st 2nd", "3" }, { "10:30", "40" }, { "12,5", "17" } };
+		for (String[] c : cases) assertEquals(c[0], c[1], numberFormat("ARABIC", c[0], null));
+		assertEquals("not measured: left as it is", "1/0", numberFormat("ARABIC", "1/0", null));
+	}
+
+	/** The number is read in the document's symbols. */
+	@Test
+	public void testNumberFormatDecimalComma() throws Docx4JException {
+		Formula.Symbols comma = new Formula.Symbols(',', '.', ';');
+		assertEquals("1235", numberFormat("ARABIC", "1.234,56", comma));
+		assertEquals("III", numberFormat("Roman", "2,5", comma));
+	}
+
+	private static String numberFormat(String format, String value, Formula.Symbols symbols) throws Docx4JException {
+		return FormattingSwitchHelper.applyFormattingSwitch(null, FieldInstruction.parse("MERGEFIELD x \\* " + format), value, null, symbols);
 	}
 
 	/** Every \* switch applies, left to right (Word round caps-w1). */

@@ -1,5 +1,8 @@
 package org.docx4j.model.fields;
 
+import java.math.BigDecimal;
+import java.math.MathContext;
+import java.math.RoundingMode;
 import java.text.DateFormat;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
@@ -11,6 +14,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.docx4j.Docx4jProperties;
 import org.docx4j.model.listnumbering.NumberFormatter;
@@ -267,6 +272,21 @@ public class FormattingSwitchHelper {
 	 */
 	public static String applyFormattingSwitch(WordprocessingMLPackage wmlPackage, FieldInstruction model, String value, String lang,
 			Formula.Symbols symbols) throws Docx4JException {
+		return applyFormattingSwitch(wmlPackage, model, value, lang, symbols, null);
+	}
+
+	/**
+	 * The field's switches applied to its value, in the context's package, telling the context what Word shows where
+	 * that is known to be something else ({@link FieldContext#getWordShows()}).
+	 *
+	 * @since 17.3.10
+	 */
+	public static String applyFormattingSwitch(FieldContext context, FieldInstruction model, String value) throws Docx4JException {
+		return applyFormattingSwitch(context.getPackage(), model, value, null, null, context);
+	}
+
+	private static String applyFormattingSwitch(WordprocessingMLPackage wmlPackage, FieldInstruction model, String value, String lang,
+			Formula.Symbols symbols, FieldContext context) throws Docx4JException {
 		// date-and-time-formatting-switch: \@ 
 		Date date = null;
 		try {
@@ -371,7 +391,8 @@ public class FormattingSwitchHelper {
 		//     \@ &quot;d 'de' MMMM 'de' yyyy  &quot; \* Upper"
 		// (ie \@ and \* at same time)
 		// but \@ must be before \*
-		value = applyGeneralSwitch(model, value);
+		if (symbols == null && hasNumberFormat(model)) symbols = Formula.Symbols.of(wmlPackage);
+		value = applyGeneralSwitch(model, value, symbols, context);
 		
 		
 		log.debug("Result -> " + value + "\n");
@@ -459,17 +480,137 @@ public class FormattingSwitchHelper {
 	 * The field's {@code \*} switches alone applied to a value (a formula's, already numerically formatted): every one,
 	 * left to right, each on the last one's result, as Word does; MERGEFORMAT and CHARFORMAT change nothing wherever
 	 * they stand (Word round caps-w1, 2027-01-01). Before 17.3.10 the first one alone. @since 17.3.5
+	 *
+	 * @param symbols the ones a number in the value is written in, or null for a decimal point and grouping commas
+	 * @param context told what Word shows, where that is known to be something else; or null
 	 */
-	static String applyGeneralSwitch(FieldInstruction model, String value) {
+	static String applyGeneralSwitch(FieldInstruction model, String value, Formula.Symbols symbols, FieldContext context) {
+		return applyGeneralSwitch(model, value, symbols, true, context);
+	}
+
+	/**
+	 * A date field's {@code \*} switches: a number format (ARABIC, roman) is of what a {@code \@} picture writes; with no
+	 * picture it changes nothing, as in Word (docx4j-core-ts's round core-ts-names-2).
+	 */
+	static String applyGeneralSwitchToDate(FieldInstruction model, String date, FieldContext context) {
+		return applyGeneralSwitch(model, date, null, model.hasSwitch("\\@"), context);
+	}
+
+	private static String applyGeneralSwitch(FieldInstruction model, String value, Formula.Symbols symbols, boolean numberFormats,
+			FieldContext context) {
 		List<String> formats = findAllSwitchValues("\\*", model.getParameters());
 		if (formats == null) return value;
 		String result = value;
 		for (String format : formats) {
 			if (format == null) format = "";
+			if (!numberFormats && isNumberFormat(format)) continue;
 			// a number format is of the number itself, whatever came before it
-			result = formatGeneral(model, format, isNumberFormat(format) ? value : result);
+			result = isNumberFormat(format) ? formatWholeNumber(format, value, symbols, context) : formatGeneral(model, format, result);
 		}
+		notePictureAfter(model, context);
 		return result;
+	}
+
+	private static boolean hasNumberFormat(FieldInstruction model) {
+		List<String> formats = findAllSwitchValues("\\*", model.getParameters());
+		if (formats == null) return false;
+		for (String format : formats) {
+			if (isNumberFormat(format)) return true;
+		}
+		return false;
+	}
+
+	/**
+	 * A value in a whole-number format, as Word: what its text is worth ({@link #worthOf}), rounded, a half away from
+	 * zero; a text with no number is left as it is (docx4j-core-ts's Word rounds core-ts-names and core-ts-names-2).
+	 * Before 17.3.10 anything but a whole number was 1.
+	 *
+	 * @param context told what Word shows, where that is something else (an error, or a space for zero); or null
+	 */
+	private static String formatWholeNumber(String format, String value, Formula.Symbols symbols, FieldContext context) {
+
+		if (value == null) return "";
+		BigDecimal number = worthOf(value, symbols == null ? Formula.Symbols.DEFAULT : symbols);
+		if (number == null) {
+			log.debug("No number in " + value + "; \\* " + format + " ignored");
+			return value;
+		}
+		boolean arabic = "ARABIC".equals(format);
+		BigDecimal whole = number.setScale(0, RoundingMode.HALF_UP);
+		if (context != null) context.wordShows(wordShows(arabic, number, whole));
+		if (whole.abs().compareTo(MAX_ARABIC) > 0) return whole.toPlainString();
+		return NumberFormatter.getCurrentValueFormatted(arabic ? NumberFormat.DECIMAL
+				: "Roman".equals(format) ? NumberFormat.UPPER_ROMAN : NumberFormat.LOWER_ROMAN, whole.intValueExact());
+	}
+
+	private static final BigDecimal MAX_ARABIC = BigDecimal.valueOf(Integer.MAX_VALUE), MAX_ROMAN = BigDecimal.valueOf(Short.MAX_VALUE);
+
+	/** What Word shows for a number it doesn't write in the format, or null where it writes it (round core-ts-names). */
+	private static String wordShows(boolean arabic, BigDecimal number, BigDecimal whole) {
+		if (number.signum() > 0 && number.compareTo(BigDecimal.ONE) < 0 && whole.signum() > 0) return NUMBER_ERROR; // 0.5 up to 1
+		if (arabic) return whole.abs().compareTo(MAX_ARABIC) > 0 ? NUMBER_ERROR : null;
+		if (whole.signum() == 0) return " ";
+		return whole.signum() < 0 || whole.compareTo(MAX_ROMAN) > 0 ? NUMBER_ERROR : null;
+	}
+
+	private static final String NUMBER_ERROR = "Error! Number cannot be represented in specified format.";
+	private static final String PICTURE_ERROR = "Error! Picture switch must be first formatting switch.";
+
+	/** Word gives an error where a {@code \*} is before the picture ({@code \@}, {@code \#}); docx4j applies both (Word round caps-w1). */
+	private static void notePictureAfter(FieldInstruction model, FieldContext context) {
+		if (context == null) return;
+		int general = model.getParameters().indexOf("\\*");
+		if (general < 0) return;
+		if (model.getParameters().indexOf("\\@") > general || model.getParameters().indexOf("\\#") > general) context.wordShows(PICTURE_ERROR);
+	}
+
+	private static final Pattern NUMBER = Pattern.compile("\\d+(?:\\.\\d*)?|\\.\\d+");
+
+	/**
+	 * What a text is worth to a number format, or null where it has no number in it: Word works it out as a formula
+	 * (docx4j-core-ts's round core-ts-names-2, whose reading this is).  Numbers with words, spaces, commas or colons
+	 * between them are added (1, 2, 3 is 6; 10:30 is 40), an operator acts (12-5 is 7; 3 * 4 is 12), a number in
+	 * brackets is below zero, and 5% a twentieth.  A group separator is one before three digits alone: 1,234 is a
+	 * number, 12,5 two.
+	 */
+	private static BigDecimal worthOf(String text, Formula.Symbols symbols) {
+
+		StringBuilder plain = new StringBuilder(text.length());
+		for (int i = 0; i < text.length(); i++) {
+			char c = text.charAt(i);
+			if (c == symbols.decimal) plain.append('.');
+			else if (symbols.groups(c)) {
+				if (!(i > 0 && isDigit(text, i - 1) && isDigit(text, i + 1) && isDigit(text, i + 2) && isDigit(text, i + 3)
+						&& !isDigit(text, i + 4))) plain.append(' ');
+			} else plain.append(c == '.' ? ' ' : c);
+		}
+
+		BigDecimal sum = BigDecimal.ZERO, term = null; // the product so far, added once no * or / goes on with it
+		Matcher numbers = NUMBER.matcher(plain);
+		int from = 0;
+		while (numbers.find()) {
+			// what is next to it, spaces apart: an operator, a bracket, a percent sign
+			char before = ' ', after = ' ';
+			for (int i = numbers.start() - 1; i >= from && before == ' '; i--) if (!Character.isWhitespace(plain.charAt(i))) before = plain.charAt(i);
+			for (int i = numbers.end(); i < plain.length() && after == ' '; i++) if (!Character.isWhitespace(plain.charAt(i))) after = plain.charAt(i);
+			from = numbers.end();
+			BigDecimal number = new BigDecimal(numbers.group());
+			if (after == '%') number = number.movePointLeft(2);
+			if (before == '-' || before == '(' && after == ')') number = number.negate();
+			if (term != null && before == '*') term = term.multiply(number, MathContext.DECIMAL128);
+			else if (term != null && before == '/') {
+				if (number.signum() == 0) return null; // not measured: the text is left as it is
+				term = term.divide(number, MathContext.DECIMAL128);
+			} else {
+				if (term != null) sum = sum.add(term);
+				term = number;
+			}
+		}
+		return term == null ? null : sum.add(term);
+	}
+
+	private static boolean isDigit(String text, int at) {
+		return at < text.length() && text.charAt(at) >= '0' && text.charAt(at) <= '9';
 	}
 
 	/**
@@ -858,20 +999,6 @@ public class FormattingSwitchHelper {
 
 		if (format.toUpperCase().contains("LOWER") ) {
 			return value.toLowerCase();
-		}
-		
-		if ("ARABIC".equals(format)) {
-			
-			return NumberFormatter.getCurrentValueFormatted(NumberFormat.DECIMAL, value);
-			
-		} else if ("Roman".equals(format)) {
-			// formats a numeric result using uppercase Roman numerals. 
-			return NumberFormatter.getCurrentValueFormatted(NumberFormat.UPPER_ROMAN, value);
-
-		} else if ("roman".equals(format)) {
-			// formats a numeric result using lowercase Roman numerals. 
-			return NumberFormatter.getCurrentValueFormatted(NumberFormat.LOWER_ROMAN, value);
-
 		}
 		
 		log.debug("Ignoring format: " + format);

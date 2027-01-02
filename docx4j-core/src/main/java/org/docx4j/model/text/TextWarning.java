@@ -37,6 +37,20 @@ public final class TextWarning {
 	public static final String MCE_BRANCHES_DIFFER = "mce.branches_differ";
 	/** A field with no cached result (REQ-505). */
 	public static final String FIELD_NO_RESULT = "field.no_result";
+	/**
+	 * A field whose result, stored or computed, is an error message of Word's ({@code Error! Bookmark not defined.}), which
+	 * the text has as it is (REQ-529).
+	 *
+	 * @since 17.3.10
+	 */
+	public static final String FIELD_ERROR_RESULT = "field.error_result";
+	/**
+	 * Under {@code fields: update}, a field computed here for which Word shows an error message or nothing (REQ-529): a
+	 * number Word doesn't write in the field's format, say. {@link #getDetail()} is what Word shows.
+	 *
+	 * @since 17.3.10
+	 */
+	public static final String FIELD_DIFFERS_FROM_WORD = "field.differs_from_word";
 	/** A data-bound control whose surface differs from its bound value (REQ-509). */
 	public static final String SDT_BINDING_DIFFERS = "sdt.binding_differs";
 	/** An {@code altChunk} not expanded (REQ-513). */
@@ -161,7 +175,7 @@ public final class TextWarning {
 	 * require, as one string of URIs separated by spaces, empty if every prefix binds to nothing; for
 	 * {@code package.duplicate_entry} the number of entries; for {@code package.multiple_main_parts} the number of
 	 * relationships; for {@code part.not_read} on a relationships part, the number
-	 * of relationships kept; else null.
+	 * of relationships kept; for {@code field.differs_from_word} what Word shows, an error message or a space; else null.
 	 *
 	 * @since 17.3.6
 	 */

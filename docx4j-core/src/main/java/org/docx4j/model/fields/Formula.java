@@ -198,7 +198,7 @@ public final class Formula {
 		} else {
 			value = format(r.value, r.decimals, r.grouping, symbols);
 		}
-		return FormattingSwitchHelper.applyGeneralSwitch(instruction, value);
+		return FormattingSwitchHelper.applyGeneralSwitch(instruction, value, symbols, context);
 	}
 
 	/** The expression: the instruction's text after {@code =}, up to its first switch. */
