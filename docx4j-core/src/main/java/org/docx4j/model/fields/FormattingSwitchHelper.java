@@ -1,7 +1,6 @@
 package org.docx4j.model.fields;
 
 import java.math.BigDecimal;
-import java.math.MathContext;
 import java.math.RoundingMode;
 import java.text.DateFormat;
 import java.text.DecimalFormat;
@@ -14,7 +13,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.docx4j.Docx4jProperties;
@@ -521,7 +519,7 @@ public class FormattingSwitchHelper {
 	}
 
 	/**
-	 * A value in a whole-number format, as Word: what its text is worth ({@link #worthOf}), rounded, a half away from
+	 * A value in a whole-number format, as Word: what its text is worth ({@link TextWorth}), rounded, a half away from
 	 * zero; a text with no number is left as it is (docx4j-core-ts's Word rounds core-ts-names and core-ts-names-2).
 	 * Before 17.3.10 anything but a whole number was 1.
 	 *
@@ -530,7 +528,7 @@ public class FormattingSwitchHelper {
 	private static String formatWholeNumber(String format, String value, Formula.Symbols symbols, FieldContext context) {
 
 		if (value == null) return "";
-		BigDecimal number = worthOf(value, symbols == null ? Formula.Symbols.DEFAULT : symbols);
+		BigDecimal number = TextWorth.of(value, symbols);
 		if (number == null) {
 			log.debug("No number in " + value + "; \\* " + format + " ignored");
 			return value;
@@ -562,55 +560,6 @@ public class FormattingSwitchHelper {
 		int general = model.getParameters().indexOf("\\*");
 		if (general < 0) return;
 		if (model.getParameters().indexOf("\\@") > general || model.getParameters().indexOf("\\#") > general) context.wordShows(PICTURE_ERROR);
-	}
-
-	private static final Pattern NUMBER = Pattern.compile("\\d+(?:\\.\\d*)?|\\.\\d+");
-
-	/**
-	 * What a text is worth to a number format, or null where it has no number in it: Word works it out as a formula
-	 * (docx4j-core-ts's round core-ts-names-2, whose reading this is).  Numbers with words, spaces, commas or colons
-	 * between them are added (1, 2, 3 is 6; 10:30 is 40), an operator acts (12-5 is 7; 3 * 4 is 12), a number in
-	 * brackets is below zero, and 5% a twentieth.  A group separator is one before three digits alone: 1,234 is a
-	 * number, 12,5 two.
-	 */
-	private static BigDecimal worthOf(String text, Formula.Symbols symbols) {
-
-		StringBuilder plain = new StringBuilder(text.length());
-		for (int i = 0; i < text.length(); i++) {
-			char c = text.charAt(i);
-			if (c == symbols.decimal) plain.append('.');
-			else if (symbols.groups(c)) {
-				if (!(i > 0 && isDigit(text, i - 1) && isDigit(text, i + 1) && isDigit(text, i + 2) && isDigit(text, i + 3)
-						&& !isDigit(text, i + 4))) plain.append(' ');
-			} else plain.append(c == '.' ? ' ' : c);
-		}
-
-		BigDecimal sum = BigDecimal.ZERO, term = null; // the product so far, added once no * or / goes on with it
-		Matcher numbers = NUMBER.matcher(plain);
-		int from = 0;
-		while (numbers.find()) {
-			// what is next to it, spaces apart: an operator, a bracket, a percent sign
-			char before = ' ', after = ' ';
-			for (int i = numbers.start() - 1; i >= from && before == ' '; i--) if (!Character.isWhitespace(plain.charAt(i))) before = plain.charAt(i);
-			for (int i = numbers.end(); i < plain.length() && after == ' '; i++) if (!Character.isWhitespace(plain.charAt(i))) after = plain.charAt(i);
-			from = numbers.end();
-			BigDecimal number = new BigDecimal(numbers.group());
-			if (after == '%') number = number.movePointLeft(2);
-			if (before == '-' || before == '(' && after == ')') number = number.negate();
-			if (term != null && before == '*') term = term.multiply(number, MathContext.DECIMAL128);
-			else if (term != null && before == '/') {
-				if (number.signum() == 0) return null; // not measured: the text is left as it is
-				term = term.divide(number, MathContext.DECIMAL128);
-			} else {
-				if (term != null) sum = sum.add(term);
-				term = number;
-			}
-		}
-		return term == null ? null : sum.add(term);
-	}
-
-	private static boolean isDigit(String text, int at) {
-		return at < text.length() && text.charAt(at) >= '0' && text.charAt(at) <= '9';
 	}
 
 	/**
