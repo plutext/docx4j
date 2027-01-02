@@ -776,4 +776,40 @@ public class FormattingSwitchHelperNumericTests {
 	}
 	
 	
+	/**
+	 * What Word makes of a text which isn't a plain number (docx4j's round hash-w1, where QUOTE, REF and DOCPROPERTY agree;
+	 * MERGEFIELD's is inferred from them): a text with no number, an empty one among them, is left as it is.
+	 */
+	@Test
+	public void testPictureOfAnyTextAsWord() throws Exception {
+		String[] pictures = { "0.0", "#,##0.00", "$#,##0.00;($#,##0.00);zero", "0%" };
+		// the text, and its result by each picture; the text alone where every picture leaves it
+		String[][] cases = {
+				{ "" }, { " " }, { "hello" }, { "N/A" }, { "-" }, { "TBC" }, { "$14.55", "14.6", "  14.55", "$  14.55", "15%" },
+				{ "$1,234.50", "1234.5", "1,234.50", "$1,234.50", "1235%" }, { "1,234.5", "1234.5", "1,234.50", "$1,234.50", "1235%" },
+				{ "\u00A31,000", "1000.0", "1,000.00", "$1,000.00", "1000%" }, { "\u20AC14.55", "14.6", "  14.55", "$  14.55", "15%" },
+				{ "USD 14.55", "14.6", "  14.55", "$  14.55", "15%" }, { "14.55 USD", "14.6", "  14.55", "$  14.55", "15%" }, { "$-5" },
+				{ "-$5", "-5.0", "-   5.00", "($   5.00)", "-5%" }, { "($5)", "-5.0", "-   5.00", "($   5.00)", "-5%" },
+				{ "-5", "-5.0", "-   5.00", "($   5.00)", "-5%" }, { "(5)", "-5.0", "-   5.00", "($   5.00)", "-5%" },
+				{ "0", "0.0", "   0.00", "zero", "0%" }, { "0.5", "0.5", "   0.50", "$   0.50", "1%" },
+				{ ".5", "0.5", "   0.50", "$   0.50", "1%" }, { "12 dogs", "12.0", "  12.00", "$  12.00", "12%" },
+				{ "dogs 12", "12.0", "  12.00", "$  12.00", "12%" }, { "3 and 4", "7.0", "   7.00", "$   7.00", "7%" },
+				{ "$5 - $3", "2.0", "   2.00", "$   2.00", "2%" }, { "1/0" }, { "2 * (3 + 4)", "14.0", "  14.00", "$  14.00", "14%" },
+				{ "12 * 1,5" }, { "5 -" }, { "50%", "0.5", "   0.50", "$   0.50", "1%" }, { "1,5", "6.0", "   6.00", "$   6.00", "6%" },
+				{ "1 234", "235.0", " 235.00", "$ 235.00", "235%" }, { "10:30", "40.0", "  40.00", "$  40.00", "40%" },
+				{ "2027-12-08", "2007.0", "2,007.00", "$2,007.00", "2007%" }, { "1e3" },
+				{ "555-1234", "-679.0", "- 679.00", "($ 679.00)", "-679%" }, { "Flat 3, 12 High St", "15.0", "  15.00", "$  15.00", "15%" } };
+		for (String[] c : cases) {
+			for (int i = 0; i < pictures.length; i++) {
+				for (String field : new String[] { "QUOTE", "REF", "DOCPROPERTY", "MERGEFIELD" }) {
+					FieldInstruction instruction = FieldInstruction.parse(field + " x \\# \"" + pictures[i] + "\"");
+					assertEquals(field + " " + pictures[i] + " of " + c[0], c.length == 1 ? c[0] : c[i + 1],
+							FormattingSwitchHelper.applyFormattingSwitch(null, instruction, c[0]));
+				}
+			}
+		}
+		assertEquals("a later switch has the text", "HELLO",
+				FormattingSwitchHelper.applyFormattingSwitch(null, FieldInstruction.parse("MERGEFIELD x \\# \"0.0\" \\* Upper"), "hello"));
+	}
+
 }

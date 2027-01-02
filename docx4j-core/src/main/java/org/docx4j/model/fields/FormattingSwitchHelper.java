@@ -3,8 +3,6 @@ package org.docx4j.model.fields;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.DateFormat;
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -236,17 +234,6 @@ public class FormattingSwitchHelper {
 		}
 	}
 	
-	private static class FieldResultIsNotANumberException extends Exception {
-
-		public FieldResultIsNotANumberException(){
-			super();
-		}
-
-		public FieldResultIsNotANumberException(String string) {
-			super(string);
-		}
-	}
-	
 	public static String applyFormattingSwitch(WordprocessingMLPackage wmlPackage, FieldInstruction model, String value) throws Docx4JException {
 		return applyFormattingSwitch(wmlPackage, model, value, null);
 	}
@@ -279,7 +266,7 @@ public class FormattingSwitchHelper {
 	 *
 	 * @since 17.3.10
 	 */
-	public static String applyFormattingSwitch(FieldContext context, FieldInstruction model, String value) throws Docx4JException {
+	public static String applySwitches(FieldContext context, FieldInstruction model, String value) throws Docx4JException {
 		return applyFormattingSwitch(context.getPackage(), model, value, null, null, context);
 	}
 
@@ -329,7 +316,6 @@ public class FormattingSwitchHelper {
 		}
 		
 		// numeric-formatting-switch: \#
-		double number=-1;
 		if (date==null) {
 			// It is not a date, so see whether it is a number
 			
@@ -343,19 +329,11 @@ public class FormattingSwitchHelper {
 					
 				} else {				
 									
-					try {				
-						if (symbols == null) symbols = Formula.Symbols.of(wmlPackage);
-						number = getNumber(model, value, symbols);
-					} catch (FieldResultIsNotANumberException e) {
-						// Is value a bookmark?
-						// If so TODO set value to bookmark contents
-						//Otherwise
-						log.debug(e.getMessage());
-						// Word 2010 produces something like: "!Syntax Error"
-						return "!Syntax Error";
-					}
-					
-					value = formatNumber(model, nFormat, number, symbols);
+					if (symbols == null) symbols = Formula.Symbols.of(wmlPackage);
+					Double number = getNumber(model, value, symbols);
+					// a text with no number (empty, N/A) is left as it is, as Word does (round hash-w1); before 17.3.10
+					// it was "!Syntax Error"
+					if (number != null) value = formatNumber(model, nFormat, number, symbols);
 
 	
 						// SPECIFICATION: If no numeric-formatting-switch is present, 
@@ -439,39 +417,19 @@ public class FormattingSwitchHelper {
 	}
 
 	/**
-	 * A field's result as a number, in the document's symbols: a DOCPROPERTY's or MERGEFIELD's the first number in
-	 * its text ({@link NumberExtractor}: Word reads "€180,000.00 EUR" as one); any other's the whole text as an
-	 * operand is read ({@link Formula#number}), else as a Java double (as before 17.3.8).
+	 * A field's result as a number, or null where it is worth none: what its text is worth to Word ({@link TextWorth};
+	 * measured of QUOTE, REF and DOCPROPERTY, round hash-w1, and inferred of MERGEFIELD).  But one which isn't a
+	 * DOCPROPERTY or MERGEFIELD, and is a plain number with a point, is that, whatever the document's symbols.
 	 */
-	private static double getNumber(FieldInstruction model, String value, Formula.Symbols symbols) throws FieldResultIsNotANumberException {
+	private static Double getNumber(FieldInstruction model, String value, Formula.Symbols symbols) {
 
-		// For DOCPROPERTY field, and possibly some others, but not "=",
-		// Word will parse "€180,000.00 EUR" as a number
-		if ("DOCPROPERTY".equals(model.getName())
-				|| "MERGEFIELD".equals(model.getName())) {
-		
-			// First, parse the value
-			NumberExtractor nex = new NumberExtractor(symbols);
-			try {
-				value = nex.extractNumber(value);
-			} catch (java.lang.IllegalStateException noMatch) {
-				// There is no number in this string.
-				// In this case Word just inserts the non-numeric text,
-				// without attempting to format the number
-				throw new FieldResultIsNotANumberException("No number in " + value);
-			}
-		} else {
+		if (value != null && !"DOCPROPERTY".equals(model.getName()) && !"MERGEFIELD".equals(model.getName())) {
 			Double n = Formula.number(value, symbols);
 			if (n != null) return n;
+			if (value.trim().matches("[-+]?\\d{1,300}\\.\\d{1,300}")) return Double.valueOf(value.trim());
 		}
-		
-		try {
-			return Double.parseDouble(value);
-		} catch (Exception e) {
-			// TODO: is it a bookmark?
-			
-			throw new FieldResultIsNotANumberException();				
-		}
+		BigDecimal worth = TextWorth.of(value, symbols);
+		return worth == null ? null : worth.doubleValue();
 	}
 	
 	/**
@@ -499,13 +457,21 @@ public class FormattingSwitchHelper {
 		List<String> formats = findAllSwitchValues("\\*", model.getParameters());
 		if (formats == null) return value;
 		String result = value;
-		for (String format : formats) {
-			if (format == null) format = "";
-			if (!numberFormats && isNumberFormat(format)) continue;
-			// a number format is of the number itself, whatever came before it
-			result = isNumberFormat(format) ? formatWholeNumber(format, value, symbols, context) : formatGeneral(model, format, result);
+		int late = switchesBeforePicture(model);
+		String wordShows = late > 0 ? PICTURE_ERROR : null; // where that isn't the result
+		for (int i = 0; i < formats.size(); i++) {
+			String format = formats.get(i) == null ? "" : formats.get(i);
+			if (isNumberFormat(format)) {
+				if (!numberFormats) continue;
+				// a number format is of the number itself, whatever came before it
+				result = formatWholeNumber(format, value, symbols);
+				if (late == 0) wordShows = wordShows(format, value, symbols);
+			} else {
+				result = formatGeneral(model, format, result);
+				if (wordShows != null && i >= late) wordShows = formatGeneral(model, format, wordShows);
+			}
 		}
-		notePictureAfter(model, context);
+		if (context != null) context.wordShows(wordShows);
 		return result;
 	}
 
@@ -522,10 +488,8 @@ public class FormattingSwitchHelper {
 	 * A value in a whole-number format, as Word: what its text is worth ({@link TextWorth}), rounded, a half away from
 	 * zero; a text with no number is left as it is (docx4j-core-ts's Word rounds core-ts-names and core-ts-names-2).
 	 * Before 17.3.10 anything but a whole number was 1.
-	 *
-	 * @param context told what Word shows, where that is something else (an error, or a space for zero); or null
 	 */
-	private static String formatWholeNumber(String format, String value, Formula.Symbols symbols, FieldContext context) {
+	private static String formatWholeNumber(String format, String value, Formula.Symbols symbols) {
 
 		if (value == null) return "";
 		BigDecimal number = TextWorth.of(value, symbols);
@@ -535,7 +499,6 @@ public class FormattingSwitchHelper {
 		}
 		boolean arabic = "ARABIC".equals(format);
 		BigDecimal whole = number.setScale(0, RoundingMode.HALF_UP);
-		if (context != null) context.wordShows(wordShows(arabic, number, whole));
 		if (whole.abs().compareTo(MAX_ARABIC) > 0) return whole.toPlainString();
 		return NumberFormatter.getCurrentValueFormatted(arabic ? NumberFormat.DECIMAL
 				: "Roman".equals(format) ? NumberFormat.UPPER_ROMAN : NumberFormat.LOWER_ROMAN, whole.intValueExact());
@@ -544,7 +507,11 @@ public class FormattingSwitchHelper {
 	private static final BigDecimal MAX_ARABIC = BigDecimal.valueOf(Integer.MAX_VALUE), MAX_ROMAN = BigDecimal.valueOf(Short.MAX_VALUE);
 
 	/** What Word shows for a number it doesn't write in the format, or null where it writes it (round core-ts-names). */
-	private static String wordShows(boolean arabic, BigDecimal number, BigDecimal whole) {
+	private static String wordShows(String format, String value, Formula.Symbols symbols) {
+		BigDecimal number = value == null ? null : TextWorth.of(value, symbols);
+		if (number == null) return null;
+		boolean arabic = "ARABIC".equals(format);
+		BigDecimal whole = number.setScale(0, RoundingMode.HALF_UP);
 		if (number.signum() > 0 && number.compareTo(BigDecimal.ONE) < 0 && whole.signum() > 0) return NUMBER_ERROR; // 0.5 up to 1
 		if (arabic) return whole.abs().compareTo(MAX_ARABIC) > 0 ? NUMBER_ERROR : null;
 		if (whole.signum() == 0) return " ";
@@ -554,12 +521,17 @@ public class FormattingSwitchHelper {
 	private static final String NUMBER_ERROR = "Error! Number cannot be represented in specified format.";
 	private static final String PICTURE_ERROR = "Error! Picture switch must be first formatting switch.";
 
-	/** Word gives an error where a {@code \*} is before the picture ({@code \@}, {@code \#}); docx4j applies both (Word round caps-w1). */
-	private static void notePictureAfter(FieldInstruction model, FieldContext context) {
-		if (context == null) return;
-		int general = model.getParameters().indexOf("\\*");
-		if (general < 0) return;
-		if (model.getParameters().indexOf("\\@") > general || model.getParameters().indexOf("\\#") > general) context.wordShows(PICTURE_ERROR);
+	/**
+	 * How many {@code \*} switches are before the field's picture ({@code \@}, {@code \#}), none where it has none.  Word
+	 * gives an error there, and applies the switches after the picture to it; docx4j applies them all (Word round caps-w1).
+	 */
+	private static int switchesBeforePicture(FieldInstruction model) {
+		int n = 0;
+		for (String parameter : model.getParameters()) {
+			if ("\\*".equals(parameter)) n++;
+			else if ("\\@".equals(parameter) || "\\#".equals(parameter)) return n;
+		}
+		return 0;
 	}
 
 	/**
@@ -577,12 +549,12 @@ public class FormattingSwitchHelper {
 	 * counted in places from the point, written whether digits or spaces surround it.  Before the point each {@code 0}
 	 * is a digit and each {@code #} with no digit a space, a group separator between two digits only (so dropped among
 	 * the spaces), and a negative number's sign, where the picture has no {@code -} or {@code +} of its own, written
-	 * before its first digit: {@code $#,##0.00} gives {@code $-1,234.50}, {@code $   0.00} and {@code $ 150.00}.  After
+	 * before its places: {@code $#,##0.00} gives {@code $-1,234.50}, {@code $   0.00} and {@code $ 150.00}.  After
 	 * the point each {@code 0} is a digit and each {@code #} a digit or, where it is a trailing zero, a space
 	 * ({@code #,##0} with {@code ,} the decimal symbol gives {@code 1234567891,  0}); an {@code x} after the point is the
 	 * kind of the place before it.  An odd number of {@code '} gives Word's "Error! Picture string contains unmatched
 	 * quotes."  Unmeasured, and as before 17.3.8: spaces at the end of the number are not written (nor the point where
-	 * nothing follows it), and the rounding is DecimalFormat's.  Before 17.3.8 the point was always {@code .}, the
+	 * nothing follows it).  A half is rounded up (round hash-w1); to an even digit before 17.3.10.  Before 17.3.8 the point was always {@code .}, the
 	 * grouping {@code ,}, the output's symbols the run's language's, any other character among the places refused, and
 	 * every place after the point the first one's kind.</p>
 	 *
@@ -755,15 +727,9 @@ public class FormattingSwitchHelper {
 		double magnitude = Math.abs(dub);
 		if (percent && javaStylePercent) magnitude = magnitude * 100;
 
-		// the digits, rounded to the places after the point (DecimalFormat, as before 17.3.8)
-		StringBuilder pattern = new StringBuilder("0");
-		if (fracPlaces > 0) {
-			pattern.append('.');
-			for (int i = 0; i < fracPlaces; i++) pattern.append('0');
-		}
-		DecimalFormat formatter = new DecimalFormat(pattern.toString(), DecimalFormatSymbols.getInstance(Locale.ROOT));
-		formatter.setGroupingUsed(false);
-		String digits = formatter.format(magnitude);
+		// the digits, rounded to the places after the point, a half up as Word rounds it (1234.5 is 1235, round hash-w1)
+		if (Double.isNaN(magnitude) || Double.isInfinite(magnitude)) throw new FieldFormattingException("Not a finite number");
+		String digits = BigDecimal.valueOf(magnitude).setScale(fracPlaces, RoundingMode.HALF_UP).toPlainString();
 		int sep = digits.indexOf('.');
 		String intDigits = sep < 0 ? digits : digits.substring(0, sep);
 		String fracDigits = sep < 0 ? "" : digits.substring(sep + 1);
@@ -812,11 +778,7 @@ public class FormattingSwitchHelper {
 		boolean negative = dub < 0;
 		String text = before.toString() + number + after;
 		if (negative && text.indexOf(SIGN_ITEM) < 0) {
-			// the sign before the first digit (Word: $-1,234.50)
-			int first = 0;
-			while (first < number.length() && !Character.isDigit(number.charAt(first)) && number.charAt(first) != symbols.decimal) first++;
-			if (first == number.length()) first = 0;
-			number.insert(first, '-');
+			number.insert(0, '-'); // before the number's spaces too (Word: $-1,234.50; of -5, #,##0.00 is "-   5.00", round hash-w1)
 			text = before.toString() + number + after;
 		}
 		return signed(text, negative);

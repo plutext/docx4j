@@ -25,8 +25,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * What a text is worth to a field's number format ({@code \* ARABIC}): Word works the whole text out as a formula
- * (docx4j-core-ts's Word rounds core-ts-names-2 and core-ts-japanese-2).
+ * What a text is worth to a field's number format ({@code \* ARABIC}) or numeric picture ({@code \# "0.00"}): Word works
+ * the whole text out as a formula (docx4j-core-ts's Word rounds core-ts-names-2 and core-ts-japanese-2, docx4j's hash-w1).
  *
  * <ul>
  * <li>Numbers with words, commas, colons or only spaces between them are added: {@code 1, 2, 3} is 6, {@code 10:30} 40.</li>
@@ -34,7 +34,9 @@ import java.util.List;
  * <li>But a number alone in brackets is below zero: {@code (5)} is -5, and {@code 5 - (2)} 7.</li>
  * <li>A currency sign counts for nothing: {@code $5 - $3} is 2.  An operator with a word after it is a word's.</li>
  * <li>A group separator is one before three digits alone: {@code 1,234} is a number, {@code 12,5} two.</li>
- * <li>A text with no number, one which divides by zero, or ends in an operator, is worth nothing: it is left as it is.</li>
+ * <li>A text is worth nothing, and left as it is, where it has no number ({@code N/A}), divides by zero, ends in an
+ * operator ({@code 5 -}), has a sign after a currency sign ({@code $-5}) or an exponent ({@code 1e3}), or has an operator
+ * and a comma which groups nothing ({@code 12 * 1,5}).</li>
  * </ul>
  */
 final class TextWorth {
@@ -57,6 +59,7 @@ final class TextWorth {
 
 	/** The text's worth, or null where it has none. */
 	static BigDecimal of(String text, Formula.Symbols symbols) {
+		if (text == null) return null;
 		try {
 			TextWorth worth = new TextWorth(text, symbols == null ? Formula.Symbols.DEFAULT : symbols);
 			BigDecimal sum = worth.sum(0);
@@ -67,6 +70,8 @@ final class TextWorth {
 	}
 
 	private TextWorth(String text, Formula.Symbols symbols) throws NoWorth {
+		boolean operator = false, separator = false;
+		char last = ' '; // spaces apart
 		int i = 0;
 		while (i < text.length()) {
 			char c = text.charAt(i);
@@ -84,13 +89,23 @@ final class TextWorth {
 				}
 				if (number.length() > MAX_DIGITS) throw new NoWorth();
 				tokens.add(new BigDecimal(number.toString()));
+				last = '0';
+				if (i < text.length()) {
+					c = text.charAt(i);
+					if ((c == 'e' || c == 'E') && isDigit(text, i + 1)) throw new NoWorth();
+					if (symbols.groups(c) && isDigit(text, i + 1)) separator = true;
+				}
 				continue;
 			}
+			if ((c == '-' || c == '+') && Character.getType(last) == Character.CURRENCY_SYMBOL) throw new NoWorth();
+			if ("+-*/^".indexOf(c) >= 0) operator = true;
+			if (!Character.isWhitespace(c)) last = c;
 			if ("+-*/^%()".indexOf(c) >= 0) tokens.add(c);
 			else if (!Character.isWhitespace(c) && Character.getType(c) != Character.CURRENCY_SYMBOL
 					&& (tokens.isEmpty() || tokens.get(tokens.size() - 1) != WORD)) tokens.add(WORD);
 			i++;
 		}
+		if (operator && separator) throw new NoWorth();
 	}
 
 	private static boolean isDigit(String text, int at) {

@@ -127,6 +127,29 @@ public class FieldWarningsTest {
 		assertEquals(List.of(PICTURE), computed(" = 121 \\* Arabic \\# \"0.00\" ", "121.00"));
 	}
 
+	/** The detail is what Word shows: the switches after the one that failed are applied to its message too (rounds core-ts-names, caps-w1). */
+	@Test
+	public void laterSwitchesApplyToTheMessage() throws Exception {
+		assertEquals(List.of(NUMBER.replace("Error! Number cannot be represented in specified format.", "ERROR! NUMBER CANNOT BE REPRESENTED IN SPECIFIED FORMAT.")),
+				computed(" = -5 \\* Roman \\* Upper ", "-5"));
+		assertEquals(List.of(NUMBER), computed(" = -5 \\* Upper \\* Roman \\* MERGEFORMAT ", "-5"));
+		assertEquals("the last number format's", List.of(), computed(" = -5 \\* Roman \\* ARABIC ", "-5"));
+		assertEquals(List.of(PICTURE.replace("Error! Picture switch must be first formatting switch.", "ERROR! PICTURE SWITCH MUST BE FIRST FORMATTING SWITCH.")),
+				computed(" = 121 \\* MERGEFORMAT \\# \"0.00\" \\* Upper ", "121.00"));
+		assertEquals(List.of(PICTURE), computed(" = 121 \\* Upper \\# \"0.00\" ", "121.00"));
+	}
+
+	/** A computed result in hidden text isn't read, so nothing is said of it, though the field's code isn't hidden. */
+	@Test
+	public void aHiddenResult() throws Exception {
+		String hide = "<w:r><w:rPr><w:vanish/></w:rPr>";
+		for (String instr : new String[] { " = -5 \\* Roman ", " = 1 + " }) {
+			String field = complex(instr, "old").replace("<w:r><w:fldChar w:fldCharType=\"separate\"", hide + "<w:fldChar w:fldCharType=\"separate\"")
+					.replace("<w:r><w:t", hide + "<w:t");
+			assertEquals(List.of(), read(field, TextOptions.Fields.UPDATE, ""));
+		}
+	}
+
 	@Test
 	public void computedAsWord() throws Exception {
 		assertEquals(List.of(), computed(" = 2.5 \\* Roman ", "III"));

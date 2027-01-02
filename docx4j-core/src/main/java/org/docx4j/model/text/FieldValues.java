@@ -148,7 +148,7 @@ final class FieldValues {
 		if ("SET".equals(name) || "ASK".equals(name)) return value == null ? null : ""; // its value is in the context's bookmarks; Word shows nothing
 		if (value == null || evaluator.formatsItself()) return value;
 		try {
-			return FormattingSwitchHelper.applyFormattingSwitch(context, instruction, value);
+			return FormattingSwitchHelper.applySwitches(context, instruction, value);
 		} catch (Exception e) {
 			log.debug("Couldn't apply the switches of " + instr.trim() + ": " + e.getMessage());
 			return value;

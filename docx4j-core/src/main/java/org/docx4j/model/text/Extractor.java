@@ -1949,7 +1949,7 @@ final class Extractor {
 					if (value != null) {
 						text(para, value, hidden, state);
 						f.computed = value; // the cached result that follows is not read
-						warnOfComputed(f.instr.toString(), value, para);
+						if (!hidden || options.isHidden()) warnOfComputed(f.instr.toString(), value, para);
 					}
 				}
 			} else if (type == STFldCharType.END) {
@@ -1967,7 +1967,7 @@ final class Extractor {
 						if (value != null) {
 							text(para, value, hidden, state);
 							f.computed = value;
-							warnOfComputed(f.instr.toString(), value, para);
+							if (!hidden || options.isHidden()) warnOfComputed(f.instr.toString(), value, para);
 						}
 					}
 					if (f.computed != null) para.block.fields.add(new TextField(f.instr.toString(), f.computed, true));
