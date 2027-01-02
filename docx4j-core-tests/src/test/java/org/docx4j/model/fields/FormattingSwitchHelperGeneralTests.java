@@ -246,7 +246,7 @@ public class FormattingSwitchHelperGeneralTests {
 	public void testADateIsNoNumber() throws Docx4JException {
 		for (String date : new String[] { "2027-12-08T20:05:06", "2027-12-08T20:05:06Z", "2027-12-08T20:05:06.123+11:00", "2027-12-08", "2027/12/08", "2027-12-08 20:05", "8/12/2027",
 				"13/04/2013", "04/13/2013", "8/12/2027 1:05:00 PM", "8-12-2027", "8.12.2027", "8 December 2027", "8 Dec 2027", "8-Dec-2027", "8th December 2027", "December 8, 2027",
-				"Wednesday, 8 December 2027", "Wednesday, December 8, 2027 8:05 PM", "8. Dezember 2027", "8 d\u00E9cembre 2027", "8 de diciembre de 2027",
+				"Wednesday, 8 December 2027", "Wednesday, December 8, 2027 8:05 PM", "8. Dezember 2027", "8 d\u00E9cembre 2027", "8\u00A0d\u00E9cembre\u00A02027", "8 de\u0301cembre 2027", "8 de diciembre de 2027",
 				"2027\u5E7412\u67088\u65E5", " 8 December 2027 " }) {
 			assertEquals(date, numberFormat("ARABIC", date, null));
 			assertEquals(date, numberFormat("Roman", date, null));

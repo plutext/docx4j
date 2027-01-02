@@ -78,7 +78,7 @@ public final class FieldEvaluators {
 	static {
 		register("DOCPROPERTY", (instr, ctx) -> {
 			String key = instr.getArgument();
-			return key == null ? null : ctx.properties().getValue(key);
+			return key == null ? null : documentProperty(instr, key, ctx);
 		});
 		register("DOCVARIABLE", (instr, ctx) -> {
 			String key = instr.getArgument();
@@ -423,6 +423,31 @@ public final class FieldEvaluators {
 		if (v == null && node != null) v = ctx.listNumbers(true).resultOf(node); // the tree changed since the scan (canonicalised)
 		if (v == null) v = ctx.listNumbers().resultAt(ctx.nextListNumberOrdinal());
 		return v;
+	}
+
+	/**
+	 * A DOCPROPERTY's value, a date as Word writes it (docx4j-core-ts's Word round core-ts-japanese-2): a custom property's
+	 * is its day alone, in the context's zone; a built-in one's (CreateTime, LastSavedTime, LastPrinted) has its time, to
+	 * the minute.  With no picture it is in the document's default language's short form, as a CREATEDATE is; with one
+	 * ({@code \@}), in a form the picture is applied to.  Before 17.3.10 it was as the package stores it
+	 * (2027-12-08T02:05:06Z), and a picture was not applied.
+	 */
+	private static String documentProperty(FieldInstruction instruction, String key, FieldContext context) throws Exception {
+		String value = context.properties().getValue(key);
+		int date = value == null ? 0 : context.properties().dateKind(key);
+		if (date == 0) return value;
+		java.util.Date instant = FieldSources.parseW3CDTF(value);
+		if (instant == null) return value;
+		java.time.LocalDateTime local = java.time.LocalDateTime.ofInstant(instant.toInstant(), context.getZone()).truncatedTo(java.time.temporal.ChronoUnit.MINUTES);
+		boolean time = date == org.docx4j.model.fields.docproperty.DocPropertyResolver.DATE_AND_TIME;
+		if (!time) local = local.toLocalDate().atStartOfDay();
+		if (instruction.hasSwitch("\\@")) {
+			// a picture which can't be read throws here, and the field keeps its stored result, as a CREATEDATE does
+			FormattingSwitchHelper.formatDate(instruction, instant, context.getLanguage(), context.getTimeZone());
+			return local.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss", Locale.ROOT));
+		}
+		return WindowsDateFormats.shortDate(java.util.Date.from(local.toInstant(java.time.ZoneOffset.UTC)), FieldContext.documentLanguage(context.getPackage()),
+				java.util.TimeZone.getTimeZone("UTC"), time);
 	}
 
 	private static String sequence(FieldInstruction instr, FieldContext ctx) {

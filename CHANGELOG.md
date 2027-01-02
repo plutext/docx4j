@@ -133,6 +133,7 @@ Changes in Version 17.3.10
 - `cardinalText` and `ordinalText` labels have a capital on the first word only, as in Word: Twenty-one, One hundred first; they were Twenty-One, One Hundred First.
 - A field's `\* FirstCap` changes the first letter alone, as in Word; it made the rest small.
 - A field's `\*` switches all apply, in order, as in Word; only the first one did, so `\* MERGEFORMAT \* Upper` lost the `Upper`. Date fields (DATE, TIME, CREATEDATE ...) follow them too.
+- A DOCPROPERTY whose property is a date follows its picture (`\@ "d MMMM yyyy"`), and with none is in the short form of the document's language (8/12/2027), as in Word; it was 2027-12-08T02:05:06Z either way. A custom property has its day alone; CreateTime, LastSavedTime and LastPrinted have the time too.
 - A date in a field with a numeric picture or a number format (`\* ARABIC`) is left as it is: 2027-12-08 is no sum. Word gives 2007.
 - A numeric picture (`\# "0.00"`) leaves an empty value, or a text with no number (N/A), as it is, as Word does: it was `!Syntax Error`, in a merged document too. A text of several numbers is worked out (2 * (3 + 4) is 14; it was 2), a half is rounded up (1234.5 is 1235; it was 1234), and a minus sign is before the picture's spaces.
 - A field's `\* ARABIC`, `\* Roman` or `\* roman` rounds 2.5 to 3, reads 1,234 as its number, works out a text of several (12-5 is 7) and leaves a text with none alone, as Word does; anything but a whole number was 1.

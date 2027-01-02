@@ -21,6 +21,7 @@ package org.docx4j.model.fields;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.GregorianCalendar;
@@ -93,7 +94,7 @@ final class TextWorth {
 	 * Java knows; {@code 8/12/27} and {@code 10:30} could be something else.
 	 */
 	static boolean isDate(String text) {
-		String t = text.trim();
+		String t = text.replace('\u00A0', ' ').replace('\u202F', ' ').trim(); // French has no-break spaces in a date
 		if (t.length() < 8 || t.length() > 80) return false;
 		Matcher m = YEAR_FIRST.matcher(t);
 		if (m.matches()) return monthAndDay(m.group(3), m.group(4));
@@ -125,7 +126,7 @@ final class TextWorth {
 			}
 		}
 		static String key(String name) {
-			String k = name.toLowerCase(Locale.ROOT);
+			String k = Normalizer.normalize(name, Normalizer.Form.NFC).toLowerCase(Locale.ROOT);
 			return k.endsWith(".") ? k.substring(0, k.length() - 1) : k;
 		}
 	}

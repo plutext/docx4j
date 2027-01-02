@@ -267,7 +267,7 @@ public class FormattingSwitchHelper {
 	 * @since 17.3.10
 	 */
 	public static String applySwitches(FieldContext context, FieldInstruction model, String value) throws Docx4JException {
-		return applyFormattingSwitch(context.getPackage(), model, value, null, null, context);
+		return applyFormattingSwitch(context.getPackage(), model, value, context.getLanguage(), null, context);
 	}
 
 	private static String applyFormattingSwitch(WordprocessingMLPackage wmlPackage, FieldInstruction model, String value, String lang,

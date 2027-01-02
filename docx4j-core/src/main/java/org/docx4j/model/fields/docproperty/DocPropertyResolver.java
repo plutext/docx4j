@@ -90,6 +90,23 @@ public class DocPropertyResolver {
 		
 	}
 	
+	/** {@link #dateKind}: a built-in property, whose time Word writes */
+	public static final int DATE_AND_TIME = 2;
+
+	/**
+	 * Whether the property {@link #getValue} finds is a date: 0 if not, 1 for a custom property stored as one (Word writes
+	 * its day alone), {@link #DATE_AND_TIME} for CreateTime, LastSavedTime and LastPrinted.
+	 *
+	 * @since 17.3.10
+	 */
+	public int dateKind(String key) {
+		String core = builtIn(BUILT_IN_FIELDS_CORE, key);
+		if (core != null) return "CreateTime".equals(core) || "LastSavedTime".equals(core) || "LastPrinted".equals(core) ? DATE_AND_TIME : 0;
+		if (docPropsCustomPart == null || builtIn(BUILT_IN_FIELDS_EXTENDED, key) != null) return 0;
+		org.docx4j.docProps.custom.Properties.Property property = (org.docx4j.docProps.custom.Properties.Property)customProperty(key);
+		return property != null && property.getLpwstr() == null && (property.getFiletime() != null || property.getDate() != null) ? 1 : 0;
+	}
+
 	public String getValue(String key) throws FieldFormattingException, FieldValueException {
 		
 		Object value = null;

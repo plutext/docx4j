@@ -110,6 +110,23 @@ public final class WindowsDateFormats {
 	}
 
 	/**
+	 * A date as Word writes a DOCPROPERTY with no picture: the language's short date, and, where asked for, a space and its
+	 * short time (its long time without the seconds: {@code 8/12/2027 4:04 PM}).
+	 *
+	 * @param lang the document's default language ({@link FieldContext#documentLanguage}), or null
+	 * @param zone the zone to write it in (null: the JVM's)
+	 * @since 17.3.10
+	 */
+	static String shortDate(Date date, String lang, TimeZone zone, boolean time) {
+		Culture c = culture(lang);
+		Locale locale = Locale.forLanguageTag(c.name);
+		Calendar cal = new GregorianCalendar(zone == null ? TimeZone.getDefault() : zone, locale);
+		cal.setTime(date);
+		String day = format(c.shortDate, cal, locale, c);
+		return time ? day + " " + format(c.longTime.replaceAll("[:.]ss?", ""), cal, locale, c) : day;
+	}
+
+	/**
 	 * The date and time as Word writes a date field with no picture: the language's short date, a space, its long
 	 * time.
 	 *
