@@ -22,7 +22,15 @@ package org.docx4j.model.fields;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.GregorianCalendar;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * What a text is worth to a field's number format ({@code \* ARABIC}) or numeric picture ({@code \# "0.00"}): Word works
@@ -37,6 +45,8 @@ import java.util.List;
  * <li>A text is worth nothing, and left as it is, where it has no number ({@code N/A}), divides by zero, ends in an
  * operator ({@code 5 -}), has a sign after a currency sign ({@code $-5}) or an exponent ({@code 1e3}), or has an operator
  * and a comma which groups nothing ({@code 12 * 1,5}).</li>
+ * <li>So is a date ({@link #isDate}), where docx4j departs from Word: it makes 2007 of {@code 2027-12-08}, and 2035 of
+ * {@code 8 December 2027}.</li>
  * </ul>
  */
 final class TextWorth {
@@ -59,13 +69,64 @@ final class TextWorth {
 
 	/** The text's worth, or null where it has none. */
 	static BigDecimal of(String text, Formula.Symbols symbols) {
-		if (text == null) return null;
+		if (text == null || isDate(text)) return null;
 		try {
 			TextWorth worth = new TextWorth(text, symbols == null ? Formula.Symbols.DEFAULT : symbols);
 			BigDecimal sum = worth.sum(0);
 			return sum == null ? null : sum.round(new MathContext(30));
 		} catch (NoWorth | ArithmeticException | NumberFormatException e) { // the last two: too large, or not finite
 			return null;
+		}
+	}
+
+	private static final String TIME = "(?:(?:\\s*T|,?\\s+)\\d{1,2}:\\d{2}(?::\\d{2}(?:[.,]\\d{1,9})?)?(?:\\s?[AaPp]\\.?[Mm]\\.?)?\\s?(?:Z|[-+]\\d{2}:?\\d{2})?)?";
+	private static final String WEEKDAY = "(?:\\p{L}{2,20}\\.?,?\\s)?", ORDINAL = "(?:\\.|st|nd|rd|th|er|\\u00BA)?", OF = "(?:\\sde)?";
+	private static final Pattern YEAR_FIRST = Pattern.compile("(\\d{4})([-/.])(\\d{1,2})\\2(\\d{1,2})" + TIME),
+			YEAR_LAST = Pattern.compile("(\\d{1,2})([-/.])(\\d{1,2})\\2(\\d{4})" + TIME),
+			DAY_MONTH = Pattern.compile(WEEKDAY + "(\\d{1,2})" + ORDINAL + OF + "[\\s-](\\p{L}[\\p{L}\\p{M}]{0,20})\\.?,?" + OF + "[\\s-](\\d{4})" + TIME),
+			MONTH_DAY = Pattern.compile(WEEKDAY + "(\\p{L}[\\p{L}\\p{M}]{0,20})\\.?\\s(\\d{1,2})" + ORDINAL + ",?\\s(\\d{4})" + TIME),
+			EAST_ASIAN = Pattern.compile("(\\d{4})\\s?[\\u5E74\\uB144]\\s?(\\d{1,2})\\s?[\\u6708\\uC6D4]\\s?(\\d{1,2})\\s?[\\u65E5\\uC77C]" + TIME);
+
+	/**
+	 * Whether the whole text is a date, with a time or not: {@code 2027-12-08T20:05:06}, {@code 8/12/2027}, {@code 8.12.2027},
+	 * {@code 8 December 2027}, {@code Dec 8, 2027}.  Its year has four digits, and a month's name is one in some language
+	 * Java knows; {@code 8/12/27} and {@code 10:30} could be something else.
+	 */
+	static boolean isDate(String text) {
+		String t = text.trim();
+		if (t.length() < 8 || t.length() > 80) return false;
+		Matcher m = YEAR_FIRST.matcher(t);
+		if (m.matches()) return monthAndDay(m.group(3), m.group(4));
+		m = YEAR_LAST.matcher(t);
+		if (m.matches()) return monthAndDay(m.group(1), m.group(3)) || monthAndDay(m.group(3), m.group(1));
+		m = EAST_ASIAN.matcher(t);
+		if (m.matches()) return monthAndDay(m.group(2), m.group(3));
+		m = DAY_MONTH.matcher(t);
+		if (m.matches()) return monthAndDay("1", m.group(1)) && Months.NAMES.contains(Months.key(m.group(2)));
+		m = MONTH_DAY.matcher(t);
+		return m.matches() && monthAndDay("1", m.group(2)) && Months.NAMES.contains(Months.key(m.group(1)));
+	}
+
+	private static boolean monthAndDay(String month, String day) {
+		int m = Integer.parseInt(month), d = Integer.parseInt(day);
+		return m >= 1 && m <= 12 && d >= 1 && d <= 31;
+	}
+
+	/** The months' names, long and short, in every language Java knows; read when a text first looks like a date with one. */
+	private static final class Months {
+		static final Set<String> NAMES = new HashSet<String>();
+		static {
+			for (Locale locale : Locale.getAvailableLocales()) {
+				for (int style : new int[] { Calendar.LONG_FORMAT, Calendar.LONG_STANDALONE, Calendar.SHORT_FORMAT, Calendar.SHORT_STANDALONE }) {
+					Map<String, Integer> names = new GregorianCalendar(2027, 0, 1).getDisplayNames(Calendar.MONTH, style, locale);
+					if (names == null) continue;
+					for (String name : names.keySet()) if (name.length() > 1) NAMES.add(key(name));
+				}
+			}
+		}
+		static String key(String name) {
+			String k = name.toLowerCase(Locale.ROOT);
+			return k.endsWith(".") ? k.substring(0, k.length() - 1) : k;
 		}
 	}
 

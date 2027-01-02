@@ -221,7 +221,7 @@ public class FormattingSwitchHelperGeneralTests {
 	@Test
 	public void testNumberFormatOfSeveralNumbersAsWord() throws Docx4JException {
 		String[][] cases = { { "2 dogs 3 cats", "5" }, { "10 and 5", "15" }, { "1, 2, 3", "6" }, { "12-5", "7" }, { "555-1234", "-679" },
-				{ "2027-02-01", "2024" }, { "1/02/2027", "0" }, { "3 * 4", "12" }, { "2 + 3", "5" }, { "1.5 and 2.5", "4" }, { "3.2.1", "3" },
+				{ "3 * 4", "12" }, { "2 + 3", "5" }, { "1.5 and 2.5", "4" }, { "3.2.1", "3" },
 				{ "(5)", "-5" }, { "5%", "0" }, { "$5 and -3", "2" }, { "1 234", "235" }, { "1st 2nd", "3" }, { "10:30", "40" }, { "12,5", "17" } };
 		for (String[] c : cases) assertEquals(c[0], c[1], numberFormat("ARABIC", c[0], null));
 		// Word round core-ts-japanese-2
@@ -231,13 +231,34 @@ public class FormattingSwitchHelperGeneralTests {
 				{ "3 - 2 * 4", "-5" }, { "2 + 3 * 4", "14" }, { "2 * 3 + 4 * 5", "26" }, { "8 / 2 / 2", "2" },
 				{ "8 / 2 * 4", "16" }, { "5 - (2)", "7" }, { "(5 + 3)", "8" }, { "(5 - 8)", "-3" }, { "2 * (3 + 4)", "14" },
 				{ "2 ^ 3", "8" }, { "200% of 3", "5" }, { "50% * 4", "2" }, { "3 = 3", "6" }, { "3 > 2", "5" }, { "2(3)", "-1" },
-				{ "2 (3)", "-1" }, { "1.5 + 1.5", "3" }, { "3 x 4", "7" }, { "1-2-3", "-4" }, { "2027-12-08", "2007" },
-				{ "8/12/2027", "0" }, { "5-10 days", "-5" }, { "rows 3 - 7", "-4" }, { "pages 3\u20137", "10" },
+				{ "2 (3)", "-1" }, { "1.5 + 1.5", "3" }, { "3 x 4", "7" }, { "1-2-3", "-4" },
+				{ "5-10 days", "-5" }, { "rows 3 - 7", "-4" }, { "pages 3\u20137", "10" },
 				{ "$5 - $3", "2" }, { "1,000 - 1", "999" }, { "12 * 1,5", "12 * 1,5" }, { "1,000,000 * 2", "2000000" } };
 		for (String[] c : sums) assertEquals(c[0], c[1], numberFormat("ARABIC", c[0], null));
 		// not measured
 		String[][] others = { { "3 * (-2)", "-6" }, { "3 * (2 + 1)", "9" }, { "cost 3 * (2 + 1) each", "9" }, { "cost 3 * -2 each", "-6" }, { "(5) and 7", "2" },
 				{ "a) 5 (b", "5" }, { "() 5", "5" }, { "(about 5)", "5" }, { "5 - or 6", "11" }, { "3 * * 2", "3 * * 2" }, { "-", "-" }, { "9^999999", "9^999999" } };
+		for (String[] c : others) assertEquals(c[0], c[1], numberFormat("ARABIC", c[0], null));
+	}
+
+	/** A date is left as it is; Word adds it up (2027-12-08 is 2007 there, 8/12/2027 is 0). */
+	@Test
+	public void testADateIsNoNumber() throws Docx4JException {
+		for (String date : new String[] { "2027-12-08T20:05:06", "2027-12-08T20:05:06Z", "2027-12-08T20:05:06.123+11:00", "2027-12-08", "2027/12/08", "2027-12-08 20:05", "8/12/2027",
+				"13/04/2013", "04/13/2013", "8/12/2027 1:05:00 PM", "8-12-2027", "8.12.2027", "8 December 2027", "8 Dec 2027", "8-Dec-2027", "8th December 2027", "December 8, 2027",
+				"Wednesday, 8 December 2027", "Wednesday, December 8, 2027 8:05 PM", "8. Dezember 2027", "8 d\u00E9cembre 2027", "8 de diciembre de 2027",
+				"2027\u5E7412\u67088\u65E5", " 8 December 2027 " }) {
+			assertEquals(date, numberFormat("ARABIC", date, null));
+			assertEquals(date, numberFormat("Roman", date, null));
+			for (String field : new String[] { "MERGEFIELD", "QUOTE" }) {
+				for (Formula.Symbols symbols : new Formula.Symbols[] { Formula.Symbols.DEFAULT, new Formula.Symbols(',', '.', ';') }) {
+					assertEquals(date, FormattingSwitchHelper.applyFormattingSwitch(null, FieldInstruction.parse(field + " x \\# \"#,##0.00\""), date, null, symbols));
+				}
+			}
+		}
+		// not surely a date: as Word
+		String[][] others = { { "12 dogs 2027", "2039" }, { "10:30", "40" }, { "12-5", "7" }, { "1 February", "1" }, { "2027", "2027" }, { "13/13/2027", "0" },
+				{ "2027-13-45", "1969" }, { "20-12-5", "3" }, { "due 8 December 2027 or 9", "2044" } };
 		for (String[] c : others) assertEquals(c[0], c[1], numberFormat("ARABIC", c[0], null));
 	}
 

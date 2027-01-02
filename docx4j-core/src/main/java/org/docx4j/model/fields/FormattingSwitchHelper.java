@@ -423,7 +423,8 @@ public class FormattingSwitchHelper {
 	 */
 	private static Double getNumber(FieldInstruction model, String value, Formula.Symbols symbols) {
 
-		if (value != null && !"DOCPROPERTY".equals(model.getName()) && !"MERGEFIELD".equals(model.getName())) {
+		if (value == null || TextWorth.isDate(value)) return null;
+		if (!"DOCPROPERTY".equals(model.getName()) && !"MERGEFIELD".equals(model.getName())) {
 			Double n = Formula.number(value, symbols);
 			if (n != null) return n;
 			if (value.trim().matches("[-+]?\\d{1,300}\\.\\d{1,300}")) return Double.valueOf(value.trim());
